@@ -168,6 +168,7 @@ td ul{margin:0;padding-left:1.1em}td li{margin:1px 0}
         <li>某村隔一陣子才複製，就在那段 <code># 目標</code> 下面加 <code># 發現延遲 10</code>（分鐘），只套用那一段。</li>
         <li>常用的自己村可以在最上面列 <code># 我方村莊</code>，每行 <code>村名 (x|y)</code>，之後目標行只寫 <code># 目標 村名</code>。</li>
         <li>多村一起貼時，「防守優先順序」會比較各村的攻擊密度，找出最可能被真攻的村。</li>
+        <li><b>敵人過幾分鐘又發兵：</b>不要刪掉舊的，直接把新的集結點整段（從 <code>Inbound troops</code> 那行開始）貼在同一個村的舊內容下面。同一波重複出現會自動合併並保留最早看到的時間；第一次沒有、後來才出現的波次，工具會知道它是在兩次複製之間發的，發兵時段會縮得很窄。也可以每次另起一段 <code># 目標 同一村</code>。</li>
       </ul>
 <pre class="note" style="white-space:pre-wrap;margin:6px 0">
 # 目標 拍拍寶庫 (49|-7)
@@ -345,9 +346,9 @@ function fixDay(arr,seen){if(arr&&seen&&!arr.dated&&arr.ms<seen.ms)arr.ms+=864e5
 const IMP=/寶|WW|奇觀|wonder|treasur/i;
 const JUNK=/^(inbound troops|incoming|來襲部隊|來襲|部隊)\b.*$|^[\s?*\-–—·.]*$/i;
 const TROOPROW=/^[\s*?\-–\d]+$/;
-function parse(text,defTol){CUR_BASE=null;let REP='';
+function parse(text,defTol){CUR_BASE=null;let REP='',SEG=0;
   const waves=[],vill={},players={},errs=[],heroDefs=[],roster={};let sec='atk',tgt=null,copy=null,pend=null,last=null,tz=TZIN,tol=defTol,low=false;
-  const push=(o,arr,seen,line)=>{const w={by:REP,tName:tgt?tgt.name:'未指定',tc:tgt?tgt.c:null,tImp:tgt?tgt.imp:false,atk:o.atk,oName:o.oName,oc:o.oc,type:o.type,arr,seen,line,comp:null,tol,lowConf:low};waves.push(w);last=w};
+  const push=(o,arr,seen,line)=>{const w={by:REP,tName:tgt?tgt.name:'未指定',tc:tgt?tgt.c:null,tImp:tgt?tgt.imp:false,atk:o.atk,oName:o.oName,oc:o.oc,type:o.type,arr,seen,line,comp:null,tol,lowConf:low,seg:SEG};waves.push(w);last=w};
   let m0;text.split(/\r?\n/).forEach((raw,i)=>{
     const line=raw.trim();if(!line||line.startsWith('//'))return;
     if(line.startsWith('#')){
@@ -359,10 +360,10 @@ function parse(text,defTol){CUR_BASE=null;let REP='';
       if(m=h.match(/^把握度\s*(低|中|高)/)){low=m[1]==='低';return}
       if(m=h.match(/^(?:時區|timezone|tz)\s*(?:GMT|UTC)?\s*([+-]?\d+(?:\.\d+)?)/i)){tz=+m[1];return}
       if(m=h.match(/^(?:發現延遲|延遲)\s*(\d+(?:\.\d+)?)/)){tol=+m[1];return}
-      if(/^(目標|target)/i.test(h)){sec='atk';const c=coord(h);const nm=h.replace(/^(目標|target)[:：]?/i,'').replace(COORD,'').trim();tgt={name:nm||(c?c.k:'未指定'),c,imp:IMP.test(nm)};copy=null;return}
+      if(/^(目標|target)/i.test(h)){sec='atk';const c=coord(h);const nm=h.replace(/^(目標|target)[:：]?/i,'').replace(COORD,'').trim();tgt={name:nm||(c?c.k:'未指定'),c,imp:IMP.test(nm)};copy=null;SEG++;return}
       if(/^(複製時間|觀察時間|copy)/i.test(h)){copy=ptime(h.replace(/^\S+/,''),tz);return}
       if(m=h.match(/^日期\s*(\d{4}-\d{1,2}-\d{1,2})/)){CUR_BASE=m[1];return}
-      if(/^回報/.test(h)){REP=h.replace(/^回報\s*/,'');sec='atk';tgt=null;copy=null;tz=TZIN;tol=defTol;CUR_BASE=null;low=false;return}
+      if(/^回報/.test(h)){REP=h.replace(/^回報\s*/,'');SEG++;sec='atk';tgt=null;copy=null;tz=TZIN;tol=defTol;CUR_BASE=null;low=false;return}
       sec='atk';return;
     }
     if(sec==='vil'){const c=coord(line);if(!c){errs.push(i+1);return}const nm=line.slice(0,line.search(COORD)).replace(/[,\t，]\s*$/,'').trim();const rest=line.slice(line.search(COORD)).replace(COORD,'').split(/[,\t，]/).map(s=>s.trim()).filter(Boolean);const pop=rest.length&&/^\d+$/.test(rest[0])?+rest.shift():null;const note=rest.join(' ');const tsm=note.match(/(?:競技場|TS)\s*(\d{1,2})/i);vill[c.k]={c,name:nm,pop,note,ts:tsm?Math.min(20,+tsm[1]):/無競技場|沒競技場|no ts/i.test(note)?0:null,city:/城市|city/i.test(note),hammer:/主攻|hammer|錘/i.test(note),fake:/fake|假|佯/i.test(note),wiped:/埋光|清空|被清|wiped|死兵|死了|撞死/i.test(note),boots:(note.match(/鞋\s*(\d{1,3})\s*%?/)||[])[1]!=null?+(note.match(/鞋\s*(\d{1,3})/)[1]):null,speed:(note.match(/(?:兵速|步兵)\s*(\d{1,2})/)||[])[1]?+note.match(/(?:兵速|步兵)\s*(\d{1,2})/)[1]:null};return}
@@ -371,7 +372,7 @@ function parse(text,defTol){CUR_BASE=null;let REP='';
     if(m0=line.match(/^(?:看到)?跳出\s*[:：]?\s*((?:\d{4}-\d{1,2}-\d{1,2}\s+)?\d{1,2}:\d\d(?::\d\d)?)/)){if(last){const t=ptime(m0[1],tz);if(t){let ms=t.ms;if(!t.dated){while(ms>last.arr)ms-=864e5;while(last.arr-ms>864e5)ms+=864e5}last.seen=ms;last.tol=1;last.live=true}}return}
     if(sec==='ply'){const f=line.split(/\t|,|，/).map(s=>s.trim());if(!f[0]){errs.push(i+1);return}const num=x=>x!==undefined&&x!==''&&!isNaN(+x)?+x:null;players[f[0]]={ts:num(f[1]),boots:num((f[2]||'').replace('%',''))};return}
     if(TROOPROW.test(line)&&/[?\d]/.test(line)&&/-/.test(line)){if(last)last.comp=line.split(/\s+/).filter(Boolean);return}
-    if(JUNK.test(line))return;
+    if(JUNK.test(line)){if(/^(inbound troops|incoming|來襲部隊)/i.test(line)&&waves.length&&waves[waves.length-1].seg===SEG)SEG++;return}
     const dur=line.match(/(?:^|\s)(?:in|剩餘|還有)\s*(\d{1,3}):(\d\d):(\d\d)/i);
     const at=line.match(/(?:^|\s)(?:at|抵達|於)\s*((?:\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}\s+)?\d{1,2}:\d\d:\d\d)/i);
     const hasBy=/(?:\bby\b|由)\s*.+?\s+(?:from|來自|從)\s/i.test(line+' ');
@@ -519,6 +520,8 @@ function analyze(waves,vill,players,cfg,heroDefs=[],roster={}){
     const M=w.matches;
     if(w.lowConf)r.push([0,'這份回報的讀取時間不一致：組合只列候選，不拿來加減分']);
     if(w.live)r.push([0,'親眼看到攻擊跳出：發兵時間確定，組合比對最準']);
+    if(w.sentAfter!=null)r.push([0,`前一次貼集結點（${fmt(w.sentAfter)}）時還沒有這波：發兵在那之後、${fmt(w.seen)} 之前，延遲上限縮到 ${Math.round(w.tol*10)/10} 分`]);
+    else if(w.repasted)r.push([0,`這波在 ${w.repasted} 次貼上裡都有出現，已合併，用最早看到的時間算`]);
     if(w.heroElsewhere)add(-10,`${w.heroName}已在 ${w.heroElsewhere.atk}・${w.heroElsewhere.oName} → ${w.heroElsewhere.tName} 那波，這波不可能帶英雄`);
     if(w.heroConflict)r.push([0,'只有「帶鞋」對得上，但這位英雄在別波：時間可能讀錯，或兵種不同']);
     if(w.heroRivals)r.push([0,`${w.heroName}另有 ${w.heroRivals} 波也像帶英雄，同一時間只可能有一波是真的，這波證據最強`]);
@@ -581,11 +584,21 @@ function run(){
   const tnL=$('tname').value.trim(),tcL=coord($('tcoord').value);
   const textL=(!/^\s*#\s*(目標|target)/im.test(text)&&(tnL||tcL)&&text.trim())?`# 目標 ${tnL}${tcL?' ('+tcL.k+')':''}\n`+text:text;
   const parsed=parse(textL+'\n# 回報\n'+shared,Math.max(0,+$('tol').value||0));const {vill:manual,players,errs,heroDefs,roster}=parsed;
-  // 同一波被不同盟友回報才合併；同一人回報的同秒多波是真的多波
-  const dk={};parsed.waves.forEach(w=>{const k=[w.tc?w.tc.k:w.tName,w.atk,w.oName,w.type,Math.round(w.arr/1e3)].join('~');((dk[k]=dk[k]||{})[w.by||'']=dk[k][w.by||'']||[]).push(w)});
+  // 合併：同一波在不同回報或同一人後來再貼的集結點（新的一段）裡出現，只算一次。
+  // 同一段裡同秒多波是真的多波。保留最早看到的時間；後來才出現的新波次，發兵一定在前一次複製之後。
+  const dk={};parsed.waves.forEach(w=>{const k=[w.tc?w.tc.k:w.tName,w.atk,w.oName,w.type,Math.round(w.arr/1e3)].join('~');((dk[k]=dk[k]||{})[(w.by||'')+'@'+w.seg]=dk[k][(w.by||'')+'@'+w.seg]||[]).push(w)});
+  // 每段的複製時間（同一人、同一目標）
+  const segT={};parsed.waves.forEach(w=>{if(w.seen==null)return;const sk=(w.by||'')+'@'+w.seg;const tk=(w.by||'')+'~'+(w.tc?w.tc.k:w.tName);(segT[tk]=segT[tk]||{})[sk]=Math.max(segT[tk][sk]||-Infinity,w.seen)});
   const waves=[];Object.values(dk).forEach(g=>{const lists=Object.values(g);const keep=lists.reduce((a,b)=>b.length>a.length?b:a);
-    const seens=lists.flat().map(w=>w.seen).filter(x=>x!=null);const tols=lists.flat().map(w=>w.tol);
-    keep.forEach(w=>{if(seens.length)w.seen=Math.max(...seens);w.tol=Math.min(...tols);waves.push(w)})});
+    const all=lists.flat();const ss=all.filter(w=>w.seen!=null);
+    let seen=null,tol=Math.min(...all.map(w=>w.tol));
+    if(ss.length){seen=Math.min(...ss.map(w=>w.seen));tol=Math.max(0,Math.min(...all.map(w=>w.seen!=null?w.tol-(w.seen-seen)/6e4:Infinity),...all.filter(w=>w.seen==null).map(w=>w.tol)))}
+    // 同一人同目標較早的一段沒有這波 → 發兵在那段複製之後
+    let after=-Infinity;all.forEach(w=>{const tk=(w.by||'')+'~'+(w.tc?w.tc.k:w.tName);const mine=new Set(Object.keys(g));
+      Object.entries(segT[tk]||{}).forEach(([sk,t])=>{if(!mine.has(sk)&&seen!=null&&t<seen&&t<w.arr)after=Math.max(after,t)})});
+    if(isFinite(after)&&seen!=null){tol=Math.min(tol,(seen-after)/6e4);}
+    const merged=lists.length>1;
+    keep.forEach(w=>{if(seen!=null)w.seen=seen;w.tol=tol;if(isFinite(after))w.sentAfter=after;if(merged)w.repasted=lists.length;waves.push(w)})});
   waves.sort((a,b)=>a.line-b.line);
   const errsOwn=errs.filter(n=>n<=textL.split('\n').length);
   const vill={};for(const k in SCOUT)vill[k]={...SCOUT[k]};for(const k in manual){const sv=vill[k];vill[k]=sv?{...sv,...Object.fromEntries(Object.entries(manual[k]).filter(([kk,v])=>v!=null&&v!==''&&!(v===false&&sv[kk]))),note:[manual[k].note,sv.note].filter(Boolean).join('；')}:manual[k]}const {tg,og,missing,heroes}=analyze(waves,vill,players,cfg,heroDefs,roster);W=waves;TG=tg;MISS=missing;
