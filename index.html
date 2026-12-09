@@ -95,7 +95,7 @@ td ul{margin:0;padding-left:1.1em}td li{margin:1px 0}
     <h2>英雄偵測</h2>
     <p class="note" id="hcnt"></p>
     <div class="scroll"><table class="stack" id="ht"></table></div>
-    <p class="note">做法：同一村的多波假設競技場等級相同、兵種都是衝車或投石車，各自算出「超過 20 格那段要快幾倍才對得上」。大多數波次的倍率會落在同一個範圍（競技場），明顯多出一截的那一波，多出來的部分就是英雄鞋子。發現延遲越小，範圍越窄，越抓得準。</p>
+    <p class="note">做法：同一村的多波假設競技場等級相同、兵種都是衝車或投石車，各自算出「超過 20 格那段要快幾倍才對得上」。大多數波次的倍率會落在同一個範圍（競技場），明顯多出一截的那一波，多出來的部分就是英雄鞋子。發現延遲越小，範圍越窄，越抓得準。另一種抓法不需要同村多波：單波以衝車速度算，需要的加速超過競技場 20 級上限 3.00 倍，多出來的只能是英雄鞋（最多 125%）。攻城一定帶衝車，所以攻城波直接成立。</p>
   </div>
 </section>
 
@@ -128,7 +128,7 @@ td ul{margin:0;padding-left:1.1em}td li{margin:1px 0}
       <label class="f">競技場未知時試到 <input id="maxts" type="number" step="1" min="0" max="20" value="20"> 級</label>
     </div>
     <div class="row">
-      <label class="f">鞋子未知時候選 % <input id="bootl" type="text" value="25,50,75,100" style="width:10em"></label>
+      <label class="f">鞋子未知時候選 % <input id="bootl" type="text" value="25,50,75,100,125" style="width:10em"></label>
       <label class="f">加速起算格數 <input id="th" type="number" step="1" min="0" value="20"></label>
       <label class="f">已知敵方發兵時段<span id="wtz">（顯示時區 GMT+8）</span> <input id="w1" type="time" style="width:auto"> 到 <input id="w2" type="time" style="width:auto"></label>
     </div>
@@ -256,11 +256,11 @@ Babyface 07 (-11|44), , // Babyface
     <h2>判斷規則與兵種速度</h2>
     <div class="two">
       <ul class="note" style="margin:0;padding-left:1.2em">
-        <li>攻城模式要 1000 隻以上的兵且帶衝車，成本高，+30。搶奪 −10。</li>
+        <li>攻城模式要 1000 隻以上的兵且帶衝車，+15（也有人用攻城發 fake）。搶奪 −10。</li>
         <li>組合比對：把每種兵速 × 競技場 0–20 級 × 有鞋／沒鞋都算一次理論行軍時間，比集結點顯示的路程多 0 到「發現延遲上限」分鐘的才算對得上。競技場等級在一次行動中可能升也可能降，所以各波獨立比對，不強制同村一致。</li>
         <li>只對得上投石車或衝車 +5（佯攻也用最慢的攻城兵種，所以只小幅加分）；要有鞋才對得上（英雄同行）+25；只有沒鞋對得上 −15（佯攻一律無鞋）；同一位英雄已確認在別波時，這波 −10；有鞋沒鞋都可以時，看最吻合的那組 ±5；全是無競技場 −5；落在已知發兵時段 +10，不在 −10。</li>
         <li>對不上任何組合時，改用「無競技場、無鞋時最快可能的兵」判斷。顯示路程比最慢的投石車還久，代表數字有誤。</li>
-        <li>抓到英雄同行（表格類型欄寫「英雄」）直接判定真攻，分數至少 85（兵種列看得到英雄的仍算 fake，見下一條）。英雄偵測找到「同村加速倍率特別高」的那一波，分數至少 80；若也可解釋成衝車混投石車，至少 70。</li>
+        <li>抓到英雄同行（表格類型欄寫「英雄」）直接判定真攻，分數至少 85（兵種列看得到英雄的仍算 fake，見下一條）。英雄偵測有兩種抓法：(1) 同村多波比對，找出加速倍率明顯比同村其他波高、多出的部分又在鞋子範圍內（最多 125%）的那一波，分數至少 80，若也可解釋成衝車混投石車則至少 70；(2) 單波以衝車速度算，需要的加速超過競技場上限（20 級 = 3.00 倍，有標競技場等級就用該等級）。攻城一定帶衝車，所以攻城波成立就判英雄同行（至少 80）；普攻波只加 15 分，因為也可能是沒帶車的快兵。競技場和鞋子的加成相乘，都只算 20 格以外的路程（官方說明）。</li>
         <li>最慢兵種分四類：投石車（3）、衝車（4，參議員／酋長同速）、步兵（5–7）、騎兵（9 以上）。優先看兵種列（第 1–3 欄當步兵、4–6 欄當騎兵），其次英雄偵測、組合比對、速度上限；對得上好幾類就全部列出。</li>
         <li>攻城 +15（有人用攻城發 fake）。</li>
         <li>集結點看得到兵種組成（兵種列出現 <code>? - - -</code>）代表來襲兵量少到能被看見（依集結點等級，最多 86），一定是 fake，分數直接壓到 10 以下，優先於英雄規則。</li>
@@ -454,7 +454,7 @@ function analyze(waves,vill,players,cfg,heroDefs=[],roster={}){
   const og=by(waves,w=>w.oKey);
   waves.forEach(w=>{w.tsInfer=w.matches.length?[...new Set(w.matches.map(m=>m.ts))].sort((a,b)=>a-b):null;if(w.matches.length)w.sendLo=Math.min(...w.matches.map(m=>m.send))});
   // 英雄偵測：同村、同兵速（衝車或投石車）下，各波需要的加速倍率 F（超過 TH 格部分的速度倍數）
-  const heroes=[];
+  const heroes=[];const BMAX=1.25;
   const Frange=(w,s)=>{if(w.dist==null||w.T==null||w.T<=0||w.dist<=TH)return null;const v=s*mult;const need=t=>{const rest=t/w.sm-TH/v;return rest<=0?Infinity:(w.dist-TH)/(v*rest)};
     const hi=need(w.T),lo=need(w.T+w.tol/60);if(!isFinite(hi)||hi<1-1e-3)return null;return [Math.max(1,lo),hi]};
   for(const k in og){const ws=og[k].filter(w=>w.type!=='spy'&&!w.lowConf);if(ws.length<2)continue;
@@ -465,15 +465,22 @@ function analyze(waves,vill,players,cfg,heroDefs=[],roster={}){
       for(const x of rs.slice(1)){if(x.r[0]<=bHi*1.02){grp.push(x);bLo=Math.max(bLo,x.r[0]);bHi=Math.min(bHi,x.r[1])}}
       if(bLo>bHi)continue;
       rs.filter(x=>!grp.includes(x)&&x.r[0]>bHi*1.02).forEach(x=>{
-        const bootLo=x.r[0]/bHi-1,bootHi=x.r[1]/bLo-1;
+        const bootLo=x.r[0]/bHi-1,bootHi=x.r[1]/bLo-1;if(bootLo>BMAX+.05)return; // 超過鞋子上限，不是英雄能解釋的
         // 另一種解釋：這波其實是衝車、其他是投石車
         let alt=false;if(s===3){const r4=Frange(x.w,4);if(r4&&r4[0]<=bHi*1.02&&r4[1]>=bLo*.98)alt=true}
         const pb=x.w.heroBoots;const fits=pb!=null?(pb/100>=bootLo-.05&&pb/100<=bootHi+.05):null;
         if(fits===false)return;
-        const f={w:x.w,s,base:[bLo,bHi],ts:[Math.max(0,Math.ceil((bLo-1)*10-1e-9)),Math.min(20,Math.floor((bHi-1)*10+1e-9))],boot:[Math.max(0,bootLo),bootHi],alt,fits,n:grp.length};
+        const f={m:'same',w:x.w,s,base:[bLo,bHi],ts:[Math.max(0,Math.ceil((bLo-1)*10-1e-9)),Math.min(20,Math.floor((bHi-1)*10+1e-9))],boot:[Math.max(0,bootLo),bootHi],alt,fits,n:grp.length};
         if(!x.w.heroSus||x.w.heroSus.alt)x.w.heroSus=f;heroes.push(f)});
     }
   }
+  // 方法二：用衝車速度算，需要的加速倍率明顯超過競技場上限（20 級 = 3.00 倍），多出來的只能是英雄鞋
+  waves.forEach(w=>{if(w.type==='spy'||w.lowConf||w.has)return;const r=Frange(w,4);if(!r)return;
+    const tsTop=w.v&&w.v.ts!=null?w.v.ts:maxTS;const cap=1+tsTop/10;if(r[0]<=cap*1.03)return;
+    const boot=[r[0]/cap-1,r[1]/cap-1];if(boot[0]>BMAX+.05){w.tooFast=true;return}
+    const pb=w.heroBoots;const fits=pb!=null?(pb/100>=boot[0]-.05&&pb/100<=boot[1]+.05):null;if(fits===false)return;
+    const f={m:'over',w,s:4,base:[1,cap],ts:[tsTop,tsTop],boot:[Math.max(0,boot[0]),boot[1]],alt:false,fits,n:0,sure:w.type==='siege',F:r};
+    w.tsOver=f;if(f.sure&&!w.heroSus)w.heroSus=f;heroes.push(f)});
   // 同一位英雄同一時間只能在一處
   const hasHeroEv=w=>(w.has&&w.has.hero)?4:w.heroMark?4:(w.heroSus&&!w.heroSus.alt)?3:(w.matches.length&&w.matches.every(m=>m.b>0))?2:0;
   const hg=by(waves.filter(w=>w.heroName),w=>w.heroName);
@@ -538,8 +545,11 @@ function analyze(waves,vill,players,cfg,heroDefs=[],roster={}){
     if(w.denseT)w.dens===w.tDen?add(15,`此目標有 ${w.tDen} 波在 1 分鐘內抵達，比其他友軍村（中位數 ${w.denMed}）密集得多`):add(5,'此目標是波次最密集的友軍村之一');
     if(w.conv>=3)add(5,`前後 5 分鐘內有 ${w.conv} 名攻擊者打同一目標`);
     const hero=(h&&h.hero)||w.heroMark;
+    if(w.tsOver&&!w.tsOver.sure&&!hero){const f=w.tsOver;add(15,`以衝車速度算要 ${f.F[0].toFixed(2)} 倍加速，超過競技場上限 ${f.base[1].toFixed(2)} 倍：若這波帶衝車，就一定有英雄鞋（${Math.round(f.boot[0]*100)}–${Math.round(f.boot[1]*100)}%）；也可能是沒帶車的快兵`)}
+    if(w.tooFast&&!h)r.push([0,'以衝車速度算，連競技場 20 級加鞋子 125% 都趕不上：這波一定沒帶衝車或投石車'])
     w.slowT=slowType(w);
     w.score=Math.max(0,Math.min(100,s));if(hero){w.score=Math.max(w.score,85);r.unshift([0,'抓到英雄同行：直接判定真攻'])}
+    else if(w.heroSus&&w.heroSus.m==='over'){const f=w.heroSus;w.score=Math.max(w.score,80);r.unshift([0,`攻城一定帶衝車：以衝車速度算要 ${f.F[0].toFixed(2)} 倍加速，超過競技場 ${f.ts[0]} 級上限 ${f.base[1].toFixed(2)} 倍，多出的鞋子 ${Math.round(f.boot[0]*100)}–${Math.round(f.boot[1]*100)}% 只能來自英雄：判定英雄同行`+(f.fits?'，和已知鞋子吻合':'')])}
     else if(w.heroSus){const f=w.heroSus;w.score=Math.max(w.score,f.alt?70:80);r.unshift([0,`同村其他 ${f.n} 波以${UNAME[f.s]||'速度 '+f.s}速度算加速倍率約 ${f.base[0].toFixed(2)}–${f.base[1].toFixed(2)}，這波多出鞋子 ${Math.round(f.boot[0]*100)}–${Math.round(f.boot[1]*100)}%：疑似英雄同行`+(f.alt?'（也可能這波是衝車、其他是投石車）':'')+(f.fits?'，和已知鞋子吻合':'')])}
     if(h){w.score=Math.min(w.score,10);w.smallArmy=true;r.unshift([0,'集結點看得到兵種組成（兵種列有 ? 和 -）：來襲兵量少到能被看見（依集結點等級，最多 86），一定是 fake'+(h.hero?'。第 11 欄有英雄，可能是英雄帶少量兵':'')])}
     w.verdict=w.score>=70?'real':w.score>=45?'watch':'fake';w.reasons=r;
@@ -666,8 +676,8 @@ function renderAAR(waves,og){
 const hasHero=w=>(w.has&&w.has.hero)||w.heroMark||(w.heroSus&&!w.heroSus.alt)||(w.matches.length&&w.matches.every(m=>m.b>0));
 function renderHero(hs){
   const uniq=[...new Map(hs.map(f=>[f.w.id+'-'+f.s,f])).values()].sort((a,b)=>a.w.arr-b.w.arr);
-  $('hcnt').textContent=uniq.length?`找到 ${new Set(uniq.map(f=>f.w.id)).size} 波疑似帶英雄`:'目前沒有發現：需要同一村至少 2 波、有座標、距離超過 20 格，且發現延遲夠小才分得出來。';
-  $('ht').innerHTML=uniq.length?'<thead><tr><th>目標</th><th>攻擊者・來源</th><th>抵達</th><th>假設兵種</th><th>同村基準倍率</th><th>推定競技場</th><th>這波多出的加速</th><th>備註</th></tr></thead><tbody>'+uniq.map(f=>`<tr><td><b>${esc(f.w.tName)}</b></td><td>${esc(f.w.atk)}・${esc(f.w.oName)}</td><td class="t">${fmt(f.w.arr)}</td><td>${f.s===3?'投石車':'衝車'}</td><td class="t">${f.base[0].toFixed(2)}–${f.base[1].toFixed(2)}（${f.n} 波）</td><td class="t">${f.ts[0]===f.ts[1]?f.ts[0]:f.ts[0]+'–'+f.ts[1]} 級</td><td class="t">鞋 ${Math.round(f.boot[0]*100)}–${Math.round(f.boot[1]*100)}%</td><td>${f.alt?'也可能這波是衝車、其他是投石車':''}${f.fits?'和已知鞋子吻合':''}</td></tr>`).join('')+'</tbody>':'';
+  $('hcnt').textContent=uniq.length?`找到 ${new Set(uniq.map(f=>f.w.id)).size} 波疑似帶英雄`:'目前沒有發現。兩種抓法：同一村至少 2 波互相比對，或單波以衝車速度算超過競技場 200% 上限；都需要有座標、距離超過 20 格，且發現延遲夠小。';
+  $('ht').innerHTML=uniq.length?'<thead><tr><th>目標</th><th>攻擊者・來源</th><th>抵達</th><th>方法</th><th>假設兵種</th><th>同村基準倍率</th><th>推定競技場</th><th>這波多出的加速</th><th>備註</th></tr></thead><tbody>'+uniq.map(f=>`<tr><td><b>${esc(f.w.tName)}</b></td><td>${esc(f.w.atk)}・${esc(f.w.oName)}</td><td class="t">${fmt(f.w.arr)}</td><td>${f.m==='over'?'超過競技場上限':'同村比對'}</td><td>${f.s===3?'投石車':'衝車'}</td><td class="t">${f.m==='over'?'上限 '+f.base[1].toFixed(2)+'，這波要 '+f.F[0].toFixed(2):f.base[0].toFixed(2)+'–'+f.base[1].toFixed(2)+'（'+f.n+' 波）'}</td><td class="t">${f.ts[0]===f.ts[1]?f.ts[0]:f.ts[0]+'–'+f.ts[1]} 級</td><td class="t">鞋 ${Math.round(f.boot[0]*100)}–${Math.round(f.boot[1]*100)}%</td><td>${f.alt?'也可能這波是衝車、其他是投石車':''}${f.m==='over'&&!f.sure?'普攻：若帶衝車才成立':''}${f.m==='over'&&f.sure?'攻城必帶衝車：確定':''}${f.fits?'和已知鞋子吻合':''}</td></tr>`).join('')+'</tbody>':'';
 }
 function renderAll(waves){
   const ws=[...waves].sort((a,b)=>a.arr-b.arr);
@@ -740,7 +750,7 @@ $('copy').onclick=async()=>{const t=summary();if(!t){$('msg').textContent='先�
 $('ref').innerHTML='<thead><tr><th>種族</th><th>兵種（格／時，1 倍速）</th></tr></thead><tbody>'+UNITS.map(([t,...u])=>`<tr><td>${t}</td><td>${u.map(([n,s])=>`${n} ${s}`).join('、')}</td></tr>`).join('')+'</tbody>';
 
 const tzo=[];for(let z=-12;z<=14;z++)tzo.push(`<option value="${z}">GMT${z>=0?'+':''}${z}${z===1?'（遊戲時間）':z===8?'（台灣）':''}</option>`);$('tzin').innerHTML=$('tzout').innerHTML=tzo.join('');
-const DEF={tzin:1,tzout:8,mult:2,tol:30,maxts:20,bootl:'25,50,75,100',th:20,w1:'',w2:''};Object.entries(DEF).forEach(([k,v])=>$(k).value=v);
+const DEF={tzin:1,tzout:8,mult:2,tol:30,maxts:20,bootl:'25,50,75,100,125',th:20,w1:'',w2:''};Object.entries(DEF).forEach(([k,v])=>$(k).value=v);
 let SCOUT={};const SKEY='atk-scout-v1';
 function scoutFromRows(rows){
   const h=(rows[0]||[]).map(x=>String(x).trim().toLowerCase());const ix=n=>h.findIndex(x=>x===n);
