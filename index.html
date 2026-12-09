@@ -66,7 +66,7 @@ th{font-weight:700;color:var(--mute);white-space:nowrap}
 td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .t{white-space:nowrap;font-variant-numeric:tabular-nums}
 .pill{display:inline-block;padding:1px 9px;border-radius:999px;font-weight:700;white-space:nowrap;font-size:13px}
-.p-real{background:var(--brick);color:#fff}.p-watch{background:var(--gold);color:#2a2418}.p-fake{background:var(--grey);color:#1b1a16}.p-spy{border:1px solid var(--line)}.p-sure{background:#5b5446;color:#fff}.p-natars{background:#7a5ca8;color:#fff}
+.p-real{background:var(--brick);color:#fff}.p-watch{background:var(--gold);color:#2a2418}.p-fake{background:var(--grey);color:#1b1a16}.p-spy{border:1px solid var(--line)}.p-sure{background:#5b5446;color:#fff}.p-natars{background:#7a5ca8;color:#fff}.p-error{border:1px dashed var(--brick);color:var(--brick)}
 td ul{margin:0;padding-left:1.1em}td li{margin:1px 0}
 .pos{color:var(--brick)}.neg{color:var(--mute)}
 .err{color:var(--brick);font-weight:700}
@@ -259,8 +259,8 @@ Babyface 07 (-11|44), , // Babyface
       <ul class="note" style="margin:0;padding-left:1.2em">
         <li>攻城模式要 1000 隻以上的兵且帶衝車，+15（也有人用攻城發 fake）。搶奪 −10。</li>
         <li>組合比對：把每種兵速 × 競技場 0–20 級 × 有鞋／沒鞋都算一次理論行軍時間，比集結點顯示的路程多 0 到「發現延遲上限」分鐘的才算對得上。競技場等級在一次行動中可能升也可能降，所以各波獨立比對，不強制同村一致。</li>
-        <li>只對得上投石車或衝車 +5（佯攻也用最慢的攻城兵種，所以只小幅加分）；要有鞋才對得上（英雄同行）+25；只有沒鞋對得上 −15（佯攻一律無鞋）；同一位英雄已確認在別波時，這波 −10；有鞋沒鞋都可以時，看最吻合的那組 ±5；全是無競技場 −5；落在已知發兵時段 +10，不在 −10。</li>
-        <li>對不上任何組合時，改用「無競技場、無鞋時最快可能的兵」判斷。顯示路程比最慢的投石車還久，代表數字有誤。</li>
+        <li>只對得上投石車或衝車 +5（佯攻也用最慢的攻城兵種，所以只小幅加分）；要有鞋才對得上（英雄同行）+25；只有沒鞋對得上 −15（佯攻一律無鞋）；同一位英雄已確認在別波時，這波 −10；有鞋、無鞋都對得上時中性（不加減分）；同一目標有 3 個以上發兵村都能用無鞋組合解釋，這些波各 −10；全是無競技場 −5；落在已知發兵時段 +10，不在 −10。</li>
+        <li>對不上任何組合時，改用「無競技場、無鞋時最快可能的兵」判斷。顯示路程比該類型最長可能的行軍時間（最慢的投石車、無競技場、無鞋，攻城再加倍）還久，歸類為「資料錯誤」，不納入判斷。行軍時間秒數以下捨去；集結點格式精確到秒，理論時間必須 ≥ 顯示路程。一個玩家只有一位英雄，沒另外設定時，同一玩家所有村共用一位英雄。</li>
         <li>抓到英雄同行（表格類型欄寫「英雄」）直接判定真攻，分數至少 85（兵種列看得到英雄的仍算 fake，見下一條）。英雄偵測有兩種抓法：(1) 同村多波比對，找出加速倍率明顯比同村其他波高、多出的部分又在鞋子範圍內（最多 125%）的那一波，分數至少 80，若也可解釋成衝車混投石車則至少 70；(2) 單波以衝車速度算，需要的加速超過競技場上限（20 級 = 3.00 倍，有標競技場等級就用該等級）。攻城一定帶衝車，所以攻城波成立就判英雄同行（至少 80）；普攻波只加 15 分，因為也可能是沒帶車的快兵。競技場和鞋子的加成相乘，都只算 20 格以外的路程（官方說明）。</li>
         <li>最慢兵種分四類：投石車（3）、衝車（4，參議員／酋長同速）、步兵（5–7）、騎兵（9 以上）。優先看兵種列（第 1–3 欄當步兵、4–6 欄當騎兵），其次英雄偵測、組合比對、速度上限；對得上好幾類就全部列出。</li>
         <li>攻城 +15（有人用攻城發 fake）。</li>
@@ -390,7 +390,7 @@ function parse(text,defTol){CUR_BASE=null;let REP='',SEG=0;
         if(a.dated){arr=a.ms;seen=arr-d}else{const {y,m,d:dd}=baseParts();const day0=mk(y,m,dd,0,0,0,tz);const sc=(((a.ms-day0-d)%864e5)+864e5)%864e5;seen=day0+sc;arr=seen+d}}
       else if(at){const a=fixDay(ptime(at[1],tz),copy);arr=a.ms;seen=copy?copy.ms:null}
       if(arr==null){errs.push(i+1);pend=null;return}
-      push(pend,arr,seen,i+1);pend=null;return;
+      push(pend,arr,seen,i+1);if(dur)last.exact=true;pend=null;return;
     }
     if(hasBy)return;
     const f=line.split(/\t|,|，/).map(s=>s.trim());
@@ -405,6 +405,8 @@ function parse(text,defTol){CUR_BASE=null;let REP='',SEG=0;
 
 // 行軍時間（小時）：前 TH 格用原速，超過部分乘上 (1+鞋子)×(1+競技場)
 function travel(d,v,f,TH){return d<=TH?d/v:TH/v+(d-TH)/(v*f)}
+// 遊戲裡行軍時間秒數以下捨去
+const floorH=h=>Math.floor(h*3600+1e-6)/3600;
 const UNAME={3:'投石車',4:'衝車／參議員',5:'禁衛兵／族長',6:'慢步兵',7:'步兵',9:'偵察／騎',10:'騎兵',13:'騎兵',14:'騎兵',16:'快騎兵',17:'探路者',19:'雷法師'};
 // 來源村類型：米越多越可能是主力村
 function vtype(v){const n=v.note||'';const tags=[];let pts=0;
@@ -438,18 +440,20 @@ function analyze(waves,vill,players,cfg,heroDefs=[],roster={}){
     w.v=vill[w.oc?.k]||null;const p=players[w.atk]||{};w.p=p;
     // 英雄綁村莊：# 英雄 區塊 > 村莊備註「鞋 85」 > 玩家設定
     const hd=heroDefs.find(H=>H.villages.some(x=>x.toLowerCase()===w.oName.toLowerCase()||(w.oc&&coord(x)?.k===w.oc.k)));
-    if(hd){w.heroName=hd.name;w.heroBoots=hd.boots}else if(w.v&&w.v.boots!=null){w.heroName=w.oName+' 的英雄';w.heroBoots=w.v.boots}else if(p.boots!=null){w.heroName=w.atk+' 的英雄';w.heroBoots=p.boots}else{w.heroName=null;w.heroBoots=null}
+    if(hd){w.heroName=hd.name;w.heroBoots=hd.boots}else if(w.v&&w.v.boots!=null){w.heroName=w.oName+' 的英雄';w.heroBoots=w.v.boots}else if(p.boots!=null){w.heroName=w.atk+' 的英雄';w.heroBoots=p.boots}else{w.heroName=w.atk+' 的英雄';w.heroBoots=null} // 一個玩家只有一位英雄
     const c=w.comp?w.comp.map(t=>t!=='-'):null;w.has=c?{ram:!!c[6],cat:!!c[7],chief:!!c[8],hero:c.length>=11?!!c[10]:null,types:c.slice(0,6).filter(Boolean).length}:null;
     w.sm=w.type==='siege'?2:1;
     const T=w.seen!=null?(w.arr-w.seen)/36e5:null;w.T=T;w.matches=[];
     if(w.dist==null||T==null||T<=0){w.fast=null;return}
     // 保守：無競技場、無鞋時最快可能的兵
-    const ok=CLASSES.filter(s=>travel(w.dist,s*mult,1,TH)*w.sm>=T-1/60);w.fast=ok.length?ok[ok.length-1]:0;
+    const slack=w.exact?1/3600:1/60; // 集結點格式精確到秒，其他格式給 1 分鐘誤差
+    const ok=CLASSES.filter(s=>floorH(travel(w.dist,s*mult,1,TH)*w.sm)>=T-slack);w.fast=ok.length?ok[ok.length-1]:0;
+    if(w.fast===0){w.dataErr=true;return}
     const tsSet=w.v&&w.v.ts!=null?[w.v.ts]:p.ts!=null?[p.ts]:Array.from({length:maxTS+1},(_,k)=>k);
     const bSet=w.has&&w.has.hero===false?[0]:w.heroBoots!=null?[...new Set([0,w.heroBoots])]:[...new Set([0,...bootList])];
     for(const s of CLASSES)for(const ts of tsSet)for(const b of bSet){
-      const t=travel(w.dist,s*mult,(1+b/100)*(1+ts/10),TH)*w.sm;const diff=(t-T)*60;
-      if(diff>=-1&&diff<=w.tol){const send=w.arr-t*36e5;w.matches.push({s,ts,b,diff,send,inWin:win?send>=win[0]-6e4&&send<=win[1]+6e4:null})}
+      const t=floorH(travel(w.dist,s*mult,(1+b/100)*(1+ts/10),TH)*w.sm);const diff=(t-T)*60;
+      if(diff>=-slack*60&&diff<=w.tol){const send=w.arr-t*36e5;w.matches.push({s,ts,b,diff,send,inWin:win?send>=win[0]-6e4&&send<=win[1]+6e4:null})}
     }
   });
   // 競技場可升可降，不強制同村一致；只記錄每波對得上的等級
@@ -494,6 +498,9 @@ function analyze(waves,vill,players,cfg,heroDefs=[],roster={}){
       const nb=w.matches.filter(m=>m.b===0);if(nb.length){w.matches=nb}else if(w.matches.length)w.heroConflict=true});
   }
   const tg=by(waves,w=>w.tKey);
+  // 多個發兵村都能用無鞋組合解釋對同一友軍村的攻擊 → 很可能是佯攻
+  for(const k in tg){const ws=tg[k].filter(w=>!SKIP(w)&&!w.lowConf&&!w.has&&w.matches.length);const nbO=new Set(ws.filter(w=>w.matches.some(m=>m.b===0)).map(w=>w.oKey));
+    if(nbO.size>=3)ws.forEach(w=>{if(w.matches.some(m=>m.b===0)&&!w.matches.every(m=>m.b>0))w.multiNoBoot=nbO.size})}
   // 密集度：同一目標 1 分鐘內抵達的波數，和其他友軍村比較
   const DEN={};for(const k in tg){const a=tg[k].filter(w=>!SKIP(w)).map(w=>w.arr).sort((x,y)=>x-y);
     tg[k].forEach(w=>{w.dens=Math.max(0,...a.filter(s=>s<=w.arr&&w.arr-s<=6e4).map(s=>a.filter(b=>b>=s&&b-s<=6e4).length))});DEN[k]=Math.max(0,...tg[k].map(w=>w.dens))}
@@ -511,6 +518,7 @@ function analyze(waves,vill,players,cfg,heroDefs=[],roster={}){
   }
   waves.forEach(w=>{
     const r=[];let s=40;const add=(d,t)=>{s+=d;r.push([d,t])};
+    if(w.dataErr&&!w.natars&&w.type!=='spy'){w.score=0;w.verdict='error';w.reasons=[[0,`顯示路程 ${hms(w.T*36e5)} 比${TLABEL[w.type]}最長可能的行軍時間（最慢的投石車、無競技場、無鞋）還久：資料錯誤，不納入判斷`]];w.slowT=slowType(w);w.conf='—';return}
     if(w.natars){w.score=0;w.verdict='natars';w.reasons=[[0,'NPC 賴達族（Natars）的攻擊，不列入真假判斷']];w.slowT=slowType(w);return}
     if(w.type==='spy'){w.score=10;w.verdict='spy';w.reasons=[[0,'偵察，不列入真假判斷']];return}
     if(w.type==='siege')add(15,'攻城模式（需 1000+ 兵和衝車，但也有人用攻城發 fake）');
@@ -533,14 +541,14 @@ function analyze(waves,vill,players,cfg,heroDefs=[],roster={}){
       else if(Math.min(...M.map(m=>m.s))>=5)add(-5,'對得上的都比攻城器快，沒帶車');
       if(allB)add(25,'要英雄鞋才對得上：英雄同行，主力通常跟英雄走');
       else if(noB&&!(w.has&&w.has.hero===false))add(-15,'只有「沒鞋」對得上：英雄不在這波（佯攻一律無鞋）');
-      else if(!allB&&!noB){const best=M.reduce((x,y)=>Math.abs(y.diff)<Math.abs(x.diff)?y:x);best.b>0?add(5,'最吻合的組合有鞋'):add(-5,'最吻合的組合沒鞋（'+comboTxt(best)+'）')}
+      else if(!allB&&!noB)r.push([0,'有鞋、無鞋都對得上：中性，不加減分']);
       if(ts0)add(-5,'對得上的都是無競技場（真攻村通常有競技場）');
       if(win){M.some(m=>m.inWin)?add(10,'推出的發兵時間落在已知發兵時段'):add(-10,'推出的發兵時間不在已知發兵時段')}
     }else if(w.fast!=null&&!w.lowConf&&!M.length){
-      if(w.fast===0)r.push([0,'顯示路程比最慢的投石車還久，這個數字可能有誤']);
-      else{r.push([0,`發現延遲 ${w.tol} 分內沒有組合對得上，改用最快可能兵速判斷`]);
+      {r.push([0,`發現延遲 ${w.tol} 分內沒有組合對得上，改用最快可能兵速判斷`]);
         if(w.fast<=3)add(5,'行軍時間長到只可能是投石車');else if(w.fast<=4)add(5,'最快只可能是衝車／參議員速度');else if(w.fast<=5)add(5,'最快只到速度 5 的兵');}
     }else if(w.dist==null)r.push([0,'缺來源座標，無法算距離和組合']);
+    if(w.multiNoBoot)add(-10,`這個目標有 ${w.multiNoBoot} 個發兵村都能用無鞋組合解釋，很可能是佯攻`);
     if(w.train>=3)add(20,`同村 ${w.train} 波在 3 秒內接連抵達`);else if(w.train===2)add(10,'同村 2 波接連抵達');
     if(w.oTargets>=2)w.primary?add(5,`此村同時打 ${w.oTargets} 個目標，這裡波數最多`):add(-15,`此村同時打 ${w.oTargets} 個目標，要嘛是 fake 要嘛是分兵`);
     if(w.train===1&&w.type!=='siege'&&!(h&&(h.cat||h.ram||h.chief)))add(-5,'單波孤攻');
@@ -566,10 +574,10 @@ function analyze(waves,vill,players,cfg,heroDefs=[],roster={}){
   return {tg,og,missing,heroes};
 }
 
-const VLABEL={real:'可能真攻',watch:'待觀察',fake:'可能 fake',sure:'fake',natars:'Natars',spy:'偵察'};
-const SKIP=w=>w.type==='spy'||w.natars;
+const VLABEL={real:'可能真攻',watch:'待觀察',fake:'可能 fake',sure:'fake',natars:'Natars',error:'資料錯誤',spy:'偵察'};
+const SKIP=w=>w.type==='spy'||w.natars||w.dataErr;
 const TLABEL={siege:'攻城',attack:'攻擊',raid:'搶奪',spy:'偵察'};
-const COL={real:'var(--brick)',watch:'var(--gold)',fake:'var(--grey)',sure:'#5b5446',natars:'#7a5ca8',spy:'var(--grey)'};
+const COL={real:'var(--brick)',watch:'var(--gold)',fake:'var(--grey)',sure:'#5b5446',natars:'#7a5ca8',error:'#8a8a8a',spy:'var(--grey)'};
 let multiDay=false;
 const FASTN=f=>f<=3?'投石車':f<=4?'衝車／參議員':f<=5?'禁衛兵／族長':f<=7?'步兵':f<=10?'慢騎兵':'快騎兵';
 const fmt=ms=>{const d=new Date(ms+TZOUT*36e5);const t=[d.getUTCHours(),d.getUTCMinutes(),d.getUTCSeconds()].map(n=>String(n).padStart(2,'0')).join(':');return multiDay?`${d.getUTCMonth()+1}/${d.getUTCDate()} ${t}`:t};
@@ -613,7 +621,7 @@ function run(){
   const tscore=Object.entries(tg).map(([k,ws])=>({k,name:ws[0].tName,c:ws[0].tc,ws,best:Math.max(...ws.map(w=>w.score)),real:ws.filter(w=>w.verdict==='real').length})).sort((a,b)=>b.best-a.best||b.ws.length-a.ws.length);
   const hot=tscore.filter(t=>t.real>0).map(t=>t.name);
   $('finding').textContent=!waves.length?'來襲攻擊分析':hot.length?`${tscore.length} 個目標中，最可能被真打的是 ${hot.slice(0,3).join('、')}`:`${tscore.length} 個目標都還看不出明確主力`;
-  $('figs').innerHTML=[[waves.length,'總波數'],[new Set(waves.map(w=>w.atk)).size,'攻擊者'],[tscore.length,'被打的盟友村'],[sieges,'攻城波'],[n('real'),'可能真攻','r'],[n('watch'),'待觀察','g'],[n('fake'),'可能 fake'],[n('sure'),'fake'],...(n('natars')?[[n('natars'),'Natars']]:[])].map(([v,l,c])=>`<div class="${c||''}"><b>${v}</b><span>${l}</span></div>`).join('');
+  $('figs').innerHTML=[[waves.length,'總波數'],[new Set(waves.map(w=>w.atk)).size,'攻擊者'],[tscore.length,'被打的盟友村'],[sieges,'攻城波'],[n('real'),'可能真攻','r'],[n('watch'),'待觀察','g'],[n('fake'),'可能 fake'],[n('sure'),'fake'],...(n('natars')?[[n('natars'),'Natars']]:[]),...(n('error')?[[n('error'),'資料錯誤']]:[])].map(([v,l,c])=>`<div class="${c||''}"><b>${v}</b><span>${l}</span></div>`).join('');
   drawTL(tscore);renderDef(tscore);renderAll(waves);renderHero(heroes);renderAAR(waves,og);
   // attackers
   const ag={};waves.forEach(w=>{const a=ag[w.atk]=ag[w.atk]||{n:0,s:0,a:0,r:0,t:new Set(),v:new Set(),real:0};a.n++;a[w.type==='siege'?'s':w.type==='attack'?'a':'r']++;a.t.add(w.tKey);a.v.add(w.oKey);if(w.verdict==='real')a.real++});
