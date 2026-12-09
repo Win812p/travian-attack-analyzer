@@ -252,45 +252,48 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const KEY='atk-analyzer-v3';const FIELDS=['tzin','tzout','base','mult','tol','maxts','bootl','th','w1','w2','gsid','gsrange','me','tname','tcoord'];
 const UNITS=[['羅馬',['古羅馬步兵',6],['禁衛兵',5],['帝國兵',7],['使者騎士',16],['帝國騎士',14],['將軍騎士',10],['衝車',4],['火焰投石車',3],['參議員',4]],['條頓',['棍棒兵',7],['矛兵',7],['斧頭兵',6],['偵察兵',9],['聖騎士',10],['條頓騎士',9],['衝車',4],['投石車',3],['酋長',4]],['高盧',['方陣兵',7],['劍士',6],['探路者',17],['雷法師',19],['德魯伊騎兵',16],['海頓聖騎',13],['衝車',4],['投石車',3],['族長',5]]];
 const CLASSES=[3,4,5,6,7,9,10,13,14,16,17,19];
-const SAMPLE=`# 目標 小麥 (16|40)
-Inbound troops (3)
- Attack by Kaiser from K03
-in 00:53:47 at 22:00:02
- Attack by Brutus from B-2
-in 00:53:46 at 22:00:01
+const SAMPLE=`# 目標 拍拍寶庫 (49|-7)
+Inbound troops (21)
+ Attack by 7marre from 09. Sarpsborg
+in 00:25:28 at 00:38:46
+ Attack by ДОБРАЯ ФЕЯ from ФЕЯ
+in 01:51:40 at 02:04:58
+ Attack by Фостерс from Ostrog1
+in 02:07:24 at 02:20:42
+ Attack by Das from 001
+in 02:16:28 at 02:29:59
+ Attack by Griess from 01 Fedpol
+in 02:59:00 at 03:12:31
+ Attack by 7marre from 06. Fredrikstad
+in 03:08:54 at 03:22:25
 ?    -    -    -    -    -    -    -    -    -    -
- Raid by Nyx from N1
-in 00:53:48 at 22:00:03
-
-# 攻擊表
-狐狸, (13|44), Kaiser, K01, (-12|30), 攻城, 2026-12-08 22:00:01, 2026-12-08 15:38:00
-狐狸, (13|44), Kaiser, K01, (-12|30), 攻擊, 2026-12-08 22:00:01, 2026-12-08 17:20:00
-狐狸, (13|44), Kaiser, K01, (-12|30), 攻擊, 2026-12-08 22:00:02, 2026-12-08 17:20:00
-狐狸, (13|44), Kaiser, K01, (-12|30), 攻擊, 2026-12-08 22:00:02, 2026-12-08 17:20:00
-狐狸, (13|44), Brutus, B-Main, (40|60), 攻擊, 2026-12-08 22:00:03, 2026-12-08 20:55:00
-狐狸, (13|44), Nyx, N1, (30|20), 攻擊, 2026-12-08 22:00:04, 2026-12-08 21:03:00
-阿光, (9|48), Kaiser, K01, (-12|30), 攻擊, 2026-12-08 22:00:00, 2026-12-08 21:15:00
-阿光, (9|48), Kaiser, K05, (-20|35), 攻擊, 2026-12-08 22:00:02, 2026-12-08 21:15:00
-阿光, (9|48), Brutus, B-2, (38|70), 搶奪, 2026-12-08 22:00:05, 2026-12-08 21:15:00
-雷雷, (18|47), Brutus, B-Main, (40|60), 攻城, 2026-12-08 22:00:02, 2026-12-08 16:15:00
-雷雷, (18|47), Brutus, B-Main, (40|60), 攻擊, 2026-12-08 22:00:03, 2026-12-08 19:00:00
-雷雷, (18|47), Brutus, B-Main, (40|60), 攻擊, 2026-12-08 22:00:03, 2026-12-08 19:00:00
-雷雷, (18|47), Nyx, N1, (30|20), 攻擊, 2026-12-08 22:00:01, 2026-12-08 21:20:00
-包子, (11|39), Kaiser, K03, (-5|22), 攻擊, 2026-12-08 22:00:02, 2026-12-08 21:30:00
-包子, (11|39), Nyx, N1, (30|20), 攻擊, 2026-12-08 22:00:01, 2026-12-08 21:30:00
-包子, (11|39), Kaiser, K05, (-20|35), 攻擊, 2026-12-08 22:00:04, 2026-12-08 21:30:00
+ Attack by The_MR7 from Mazandaran
+in 05:03:43 at 05:17:22
+?    -    -    -    ?    -    -    -    -
+Attack by Realie from [01] Q
+in 06:16:28 at 06:30:07
+ Attack by X-PLOSIVE from X-PLOSIVE[3]
+in 06:24:34 at 06:38:13
+ Attack by X-PLOSIVE from X-PLOSIVE[3]
+in 06:34:33 at 06:48:22
+ Attack by Realie from [01] Q
+in 07:57:36 at 08:11:25
+ Attack by Babyface from Babyface 07
+in 11:22:07 at 11:35:56
+ Siege by Babyface from Babyface 07
+in 16:47:04 at 17:01:02
 
 # 村莊情報
-K01 (-12|30), 1180, 城市
-K03 (-5|22), 420
-K05 (-20|35), 260, 埋光 11/26
-B-Main (40|60), 980, 城市
-B-2 (38|70), 310
-N1 (30|20), 760
-
-# 玩家
-Kaiser, , 50
-Brutus, , 75`;
+09. Sarpsborg (-15|35), , // 7marre
+ФЕЯ (-11|-3), , // ДОБРАЯ ФЕЯ
+Ostrog1 (-9|-5), , // Фостерс
+001 (-6|-1), , // Das
+01 Fedpol (-6|22), , // Griess
+06. Fredrikstad (-9|36), , // 7marre
+Mazandaran (-4|46), , // The_MR7
+[01] Q (-15|12), , // Realie
+X-PLOSIVE[3] (-13|35), , // X-PLOSIVE
+Babyface 07 (-11|44), , // Babyface`;
 
 let TZIN=1,TZOUT=8;
 const today=()=>{const d=new Date(Date.now()+TZOUT*36e5);return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0')};
@@ -669,7 +672,7 @@ function summary(){
 $('go').onclick=run;
 $('aarcopy').onclick=async()=>{try{await navigator.clipboard.writeText($('aar').textContent);$('aarmsg').textContent='已複製'}catch(e){$('aarmsg').textContent='瀏覽器不讓複製，請手動選取'}};
 $('copyall').onclick=async()=>{const t=['到達時間\t出兵時間\t行軍時間\t目標\t攻擊者・來源\t類型\t最慢兵種\t判定\t把握度\t額外說明',...ALLROWS.map(r=>r.join('\t'))].join('\n');try{await navigator.clipboard.writeText(t);$('allcnt').textContent='已複製，可直接貼到試算表'}catch(e){$('allcnt').textContent='瀏覽器不讓複製'}};
-$('sample').onclick=()=>{$('src').value=SAMPLE;Object.entries(DEF).forEach(([k,v])=>$(k).value=v);$('tzin').value=8;$('base').value='2026-12-08';run()};
+$('sample').onclick=()=>{$('src').value=SAMPLE;Object.entries(DEF).forEach(([k,v])=>$(k).value=v);$('base').value='2026-12-09';run()};
 $('tpl').onclick=()=>{const src=$('src');const add=[...MISS].map(([n,a])=>`${n} (?|?), , // ${a}`).join('\n');src.value=src.value.replace(/\s*$/,'')+(/#\s*村莊情報/.test(src.value)?'\n':'\n\n# 村莊情報\n')+add+'\n';src.focus();$('msg').textContent='已在最後加上範本，把 ?|? 改成座標後再按分析。'};
 FIELDS.forEach(id=>$(id).addEventListener('change',run));
 $('clear').onclick=()=>{$('src').value='';run()};
