@@ -160,9 +160,37 @@ td ul{margin:0;padding-left:1.1em}td li{margin:1px 0}
       <div class="bars" id="shlist" style="margin-top:8px"></div>
     </div>
     <button class="btn" id="tpl" hidden>補上缺座標的來源村範本</button>
+    <details open id="multihelp">
+      <summary>多村集結點怎麼貼</summary>
+      <p class="note">每個被打的村各貼一段，每段第一行寫 <code># 目標 村名 (x|y)</code>，下面接那個村的集結點內容；下一個 <code># 目標</code> 就是新的一段。敵方的 <code># 村莊情報</code> 放最後寫一次，所有段落共用。</p>
+      <ul class="note" style="margin:4px 0 4px 1.2em;padding:0">
+        <li>每段的複製時間不用另外寫，工具用 at 減 in 自己算，各村不同時間複製也沒關係。</li>
+        <li>某村隔一陣子才複製，就在那段 <code># 目標</code> 下面加 <code># 發現延遲 10</code>（分鐘），只套用那一段。</li>
+        <li>常用的自己村可以在最上面列 <code># 我方村莊</code>，每行 <code>村名 (x|y)</code>，之後目標行只寫 <code># 目標 村名</code>。</li>
+        <li>多村一起貼時，「防守優先順序」會比較各村的攻擊密度，找出最可能被真攻的村。</li>
+      </ul>
+<pre class="note" style="white-space:pre-wrap;margin:6px 0">
+# 目標 拍拍寶庫 (49|-7)
+Inbound troops (2)
+ Attack by 7marre from 09. Sarpsborg
+in 00:25:28 at 00:38:46
+ Siege by Babyface from Babyface 07
+in 16:47:04 at 17:01:02
+
+# 目標 安仔大寶 (38|10)
+Inbound troops (1)
+ Siege by X-PLOSIVE from 01村
+in 11:13:13 at 12:29:13
+
+# 村莊情報
+09. Sarpsborg (-15|35), , // 7marre
+Babyface 07 (-11|44), , // Babyface
+01村 (-8|23), , // X-PLOSIVE</pre>
+      <button class="btn" id="sample2">載入多村範例</button>
+    </details>
     <details>
       <summary>支援的格式</summary>
-      <p class="note"><b>A. 集結點格式</b>（一位盟友一段）：先寫 <code># 目標 名字 (x|y)</code>，下面直接貼集結點「來襲部隊」整段，像 <code>Attack by Kaiser from K03</code> 換行 <code>in 00:53:47 at 22:00:02</code>。複製時間會用 at 減 in 自動算出，日期取「複製當天日期」。展開後的兵種列（<code>? - - - - - ? - - - -</code>）會自動接到上一波：第 7 欄衝車、第 8 欄投石車、第 9 欄參議員／酋長、第 11 欄英雄。</p>
+      <p class="note"><b>A. 集結點格式</b>（一位盟友一段）：先寫 <code># 目標 名字 (x|y)</code>，下面直接貼集結點「來襲部隊」整段，像 <code>Attack by Kaiser from K03</code> 換行 <code>in 00:53:47 at 22:00:02</code>。複製時間會用 at 減 in 自動算出，日期取「複製當天日期」。展開後的兵種列（<code>? - - - - - ? - - - -</code>）會自動接到上一波（第 7 欄衝車、第 8 欄投石車、第 9 欄參議員／酋長、第 11 欄英雄）。<b>看得到兵種列就代表兵量少，一定是 fake。</b></p>
       <p class="note"><b>B. 表格格式</b>（可從試算表直接貼，Tab 或逗號分隔）：<code>目標玩家, 目標座標, 攻擊者, 來源村, 來源座標, 類型, 抵達時間, 發現時間</code>。發現時間選填，但有了它才能推出部隊速度上限，是判斷最有力的一欄。</p>
       <p class="note"><b>C. 村莊情報</b>：<code># 村莊情報</code> 下每行 <code>村名 (x|y), 人口, 備註</code>。集結點沒有座標，靠村名對上這裡的座標。備註可寫：主村、城市、15 田、9 田、米綠（米越多越可能是主力村）、主攻（已知錘子村）、fake 或 佯攻（曾經發 fake）、埋光 11/26（兵被清過）、競技場 1 或 無競技場。</p>
       <p class="note"><b>D. 玩家設定</b>（選填）：<code># 玩家</code> 下每行 <code>玩家, 競技場等級, 鞋子%</code>，例如 <code>7先生, , 110</code>（競技場不知道就留空）。</p>
@@ -232,9 +260,10 @@ td ul{margin:0;padding-left:1.1em}td li{margin:1px 0}
         <li>組合比對：把每種兵速 × 競技場 0–20 級 × 有鞋／沒鞋都算一次理論行軍時間，比集結點顯示的路程多 0 到「發現延遲上限」分鐘的才算對得上。競技場等級在一次行動中可能升也可能降，所以各波獨立比對，不強制同村一致。</li>
         <li>只對得上投石車或衝車 +5（佯攻也用最慢的攻城兵種，所以只小幅加分）；要有鞋才對得上（英雄同行）+25；只有沒鞋對得上 −15（佯攻一律無鞋）；同一位英雄已確認在別波時，這波 −10；有鞋沒鞋都可以時，看最吻合的那組 ±5；全是無競技場 −5；落在已知發兵時段 +10，不在 −10。</li>
         <li>對不上任何組合時，改用「無競技場、無鞋時最快可能的兵」判斷。顯示路程比最慢的投石車還久，代表數字有誤。</li>
-        <li>抓到英雄同行（兵種列第 11 欄，或表格類型欄寫「英雄」）直接判定真攻，分數至少 85。英雄偵測找到「同村加速倍率特別高」的那一波，分數至少 80；若也可解釋成衝車混投石車，至少 70。</li>
+        <li>抓到英雄同行（表格類型欄寫「英雄」）直接判定真攻，分數至少 85（兵種列看得到英雄的仍算 fake，見下一條）。英雄偵測找到「同村加速倍率特別高」的那一波，分數至少 80；若也可解釋成衝車混投石車，至少 70。</li>
         <li>最慢兵種分四類：投石車（3）、衝車（4，參議員／酋長同速）、步兵（5–7）、騎兵（9 以上）。優先看兵種列（第 1–3 欄當步兵、4–6 欄當騎兵），其次英雄偵測、組合比對、速度上限；對得上好幾類就全部列出。</li>
-        <li>攻城 +15（有人用攻城發 fake）。兵種列看得到衝車或投石車 +20，參議員／酋長 +30；只有一種兵、沒有攻城器 −10。</li>
+        <li>攻城 +15（有人用攻城發 fake）。</li>
+        <li>集結點看得到兵種組成（兵種列出現 <code>? - - -</code>）代表來襲兵量少到能被看見（依集結點等級，最多 86），一定是 fake，分數直接壓到 10 以下，優先於英雄規則。</li>
         <li>同一村對同一目標 3 秒內連續抵達 3 波以上（清兵＋車隊）+20，2 波 +10。</li>
         <li>同一村同時打好幾個目標：它最多只有一支主力，波數最多那個目標 +5，其他 −15。</li>
         <li>單波、非攻城 −5。來源村人口 &lt; 300 −10，來源村類型依米量加分：15 田 +15、9 田 +10、主村 +10、城市 +5、有米綠 +5（合計最多 +25）；都沒標但人口 ≥ 1000 +5，標了主攻 +25，標了 fake −20，近期兵被清過 −15。目標是寶物村或奇觀 +5。</li>
@@ -478,9 +507,6 @@ function analyze(waves,vill,players,cfg,heroDefs=[],roster={}){
     if(w.type==='raid')add(-10,'搶奪，通常不是主力');
     const h=w.has;
     if(h){
-      if(h.chief)add(30,'看得到參議員／酋長欄：征服攻擊');
-      if(h.cat||h.ram)add(20,`看得到${[h.ram&&'衝車',h.cat&&'投石車'].filter(Boolean).join('和')}`);
-      else if(h.types<=1&&!h.chief)add(-10,'只有一種兵、沒有攻城器，典型 fake 組成（例如 1 隻方陣兵）');
 
     }
     const M=w.matches;
@@ -515,6 +541,7 @@ function analyze(waves,vill,players,cfg,heroDefs=[],roster={}){
     w.slowT=slowType(w);
     w.score=Math.max(0,Math.min(100,s));if(hero){w.score=Math.max(w.score,85);r.unshift([0,'抓到英雄同行：直接判定真攻'])}
     else if(w.heroSus){const f=w.heroSus;w.score=Math.max(w.score,f.alt?70:80);r.unshift([0,`同村其他 ${f.n} 波以${UNAME[f.s]||'速度 '+f.s}速度算加速倍率約 ${f.base[0].toFixed(2)}–${f.base[1].toFixed(2)}，這波多出鞋子 ${Math.round(f.boot[0]*100)}–${Math.round(f.boot[1]*100)}%：疑似英雄同行`+(f.alt?'（也可能這波是衝車、其他是投石車）':'')+(f.fits?'，和已知鞋子吻合':'')])}
+    if(h){w.score=Math.min(w.score,10);w.smallArmy=true;r.unshift([0,'集結點看得到兵種組成（兵種列有 ? 和 -）：來襲兵量少到能被看見（依集結點等級，最多 86），一定是 fake'+(h.hero?'。第 11 欄有英雄，可能是英雄帶少量兵':'')])}
     w.verdict=w.score>=70?'real':w.score>=45?'watch':'fake';w.reasons=r;
     const clsSet=new Set(M.map(m=>cls4(m.s)+'/'+(m.b>0)));
     w.conf=w.lowConf||w.dist==null||w.T==null?'低':(w.live||hero||(w.heroSus&&!w.heroSus.alt&&w.heroSus.fits)||(M.length&&clsSet.size===1&&w.tol<=10))?'高':'中';
@@ -672,6 +699,39 @@ function summary(){
 $('go').onclick=run;
 $('aarcopy').onclick=async()=>{try{await navigator.clipboard.writeText($('aar').textContent);$('aarmsg').textContent='已複製'}catch(e){$('aarmsg').textContent='瀏覽器不讓複製，請手動選取'}};
 $('copyall').onclick=async()=>{const t=['到達時間\t出兵時間\t行軍時間\t目標\t攻擊者・來源\t類型\t最慢兵種\t判定\t把握度\t額外說明',...ALLROWS.map(r=>r.join('\t'))].join('\n');try{await navigator.clipboard.writeText(t);$('allcnt').textContent='已複製，可直接貼到試算表'}catch(e){$('allcnt').textContent='瀏覽器不讓複製'}};
+const SAMPLE2=`# 目標 拍拍寶庫 (49|-7)
+Inbound troops (6)
+ Attack by 7marre from 09. Sarpsborg
+in 00:25:28 at 00:38:46
+ Attack by 7marre from 06. Fredrikstad
+in 03:08:54 at 03:22:25
+?    -    -    -    -    -    -    -    -    -    -
+Attack by Realie from [01] Q
+in 06:16:28 at 06:30:07
+ Attack by Realie from [01] Q
+in 07:57:36 at 08:11:25
+ Attack by Babyface from Babyface 07
+in 11:22:07 at 11:35:56
+ Siege by Babyface from Babyface 07
+in 16:47:04 at 17:01:02
+
+# 目標 安仔大寶 (38|10)
+Inbound troops (3)
+ Siege by X-PLOSIVE from 01村
+in 11:13:13 at 12:29:13
+ Siege by 7marre from 09. Sarpsborg
+in 10:54:30 at 12:29:30
+ Attack by X-PLOSIVE from 03村
+in 10:58:10 at 12:29:45
+
+# 村莊情報
+09. Sarpsborg (-15|35), , // 7marre
+06. Fredrikstad (-9|36), , // 7marre
+[01] Q (-15|12), , // Realie
+Babyface 07 (-11|44), , // Babyface
+01村 (-8|23), , // X-PLOSIVE
+03村 (-13|35), , // X-PLOSIVE`;
+$('sample2').onclick=()=>{$('src').value=SAMPLE2;Object.entries(DEF).forEach(([k,v])=>$(k).value=v);$('base').value='2026-12-09';run();$('src').scrollIntoView({behavior:'smooth'})};
 $('sample').onclick=()=>{$('src').value=SAMPLE;Object.entries(DEF).forEach(([k,v])=>$(k).value=v);$('base').value='2026-12-09';run()};
 $('tpl').onclick=()=>{const src=$('src');const add=[...MISS].map(([n,a])=>`${n} (?|?), , // ${a}`).join('\n');src.value=src.value.replace(/\s*$/,'')+(/#\s*村莊情報/.test(src.value)?'\n':'\n\n# 村莊情報\n')+add+'\n';src.focus();$('msg').textContent='已在最後加上範本，把 ?|? 改成座標後再按分析。'};
 FIELDS.forEach(id=>$(id).addEventListener('change',run));
@@ -744,7 +804,7 @@ $('shscout').onclick=async()=>{if(!DB)return;let rows=null;try{rows=JSON.parse(l
   $('shsend').disabled=cw===false;if(cw===false)$('shsend').title='你目前只有檢視權限';$('shscout').hidden=!OWNER;$('shscout').disabled=false;
   let to=setTimeout(()=>shmsg('共用資料暫時連不上，稍後會自動更新。',true),1e4);
   db.collection('reports').orderBy('at').onSnapshot(snap=>{if(!snap.metadata.fromCache){clearTimeout(to)}
-    REPORTS=snap.docs.map(d=>({id:d.id,...d.data()}));if(REPORTS.length&&$('src').value===SAMPLE)$('src').value='';renderReports();shmsg(`共 ${REPORTS.length} 份盟友回報，自動同步中。`+(cw===false?'你目前只有檢視權限，看得到但不能送出；請擁有者用 Email 邀請你當編輯者。':''));run()},
+    REPORTS=snap.docs.map(d=>({id:d.id,...d.data()}));if(REPORTS.length&&[SAMPLE,SAMPLE2].includes($('src').value))$('src').value='';renderReports();shmsg(`共 ${REPORTS.length} 份盟友回報，自動同步中。`+(cw===false?'你目前只有檢視權限，看得到但不能送出；請擁有者用 Email 邀請你當編輯者。':''));run()},
     err=>{clearTimeout(to);shmsg(err.code==='revoked'?'共用資料連線中斷。':'讀取共用回報失敗：'+err.code,true)});
   db.doc('intel/scout').onSnapshot(snap=>{if(!snap.exists)return;const d=snap.data();
     let localAt=0;try{localAt=JSON.parse(localStorage.getItem(SKEY)||'null')?.at||0}catch(e){}
