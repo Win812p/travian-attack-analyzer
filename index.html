@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>來襲攻擊分析</title>
+<meta name="claude:search" content="An offline analysis tool for Travian Kingdoms defenders: paste the incoming attacks that several alliance members see, and it ranks attackers by waves and sieges, plots arrival and estimated send times, profiles the origin villages and scores each wave as a likely real hit or a fake, with the reasons listed. Allies can submit their own reports to a shared list, and the page builds a combined defence priority table, a hero-tracking view and an after-action report (AAR) summary to copy. Parchment-and-brick war-room look with a timeline of targets.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 戰情室的值班分析表，冷靜、可以馬上拿去喊防
+   IDEA: 盟友集結點回報彙整成一張作戰時間軸
+   PICTURE: 以目標為列的抵達時間軸，真攻是磚紅方塊、fake 是灰點
+   COLOUR and TYPE: 與領地工具同一套：羊皮紙底、磚紅真攻、金黃待觀察、灰色 fake；Noto Sans TC
+   LAYOUT: 上方標題＋結論數字，時間軸全寬；下方輸入與排行並排，最後是逐波判定表；手機依序堆疊 */
+:root{color-scheme:light dark;--bg:light-dark(#efe8d8,#1b1a16);--panel:light-dark(#fbf7ee,#26241e);--ink:light-dark(#2a2418,#efe8d8);--mute:light-dark(#6f6450,#b3a88f);--line:light-dark(#d8cdb4,#423d31);--gold:#d9a514;--brick:#b8442a;--grey:light-dark(#a39a86,#6e6858)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.15}
+h2{font-size:21px;font-weight:900;margin-bottom:10px}
+button,select,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--brick);outline-offset:2px}
+.band{padding:18px max(3vw,16px)}
+header{padding:22px max(3vw,16px) 6px}
+header h1{font-size:clamp(26px,3.4vw,40px);font-weight:900;letter-spacing:-.02em;text-wrap:balance}
+header p{margin:6px 0 0;color:var(--mute);max-width:70ch}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:8px;margin-top:14px}
+.figs div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.figs b{display:block;font-size:clamp(24px,3vw,32px);font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums}
+.figs span{color:var(--mute);font-size:14px}
+.figs .r b{color:var(--brick)}.figs .g b{color:var(--gold)}
+.fig{position:relative;min-height:240px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px "Noto Sans TC",sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border-radius:50%}
+.two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+textarea{width:100%;min-height:340px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
+.btn.main{background:var(--brick);border-color:var(--brick);color:#fff;font-weight:700}
+label.f{display:inline-flex;align-items:center;gap:6px;font-size:15px}
+label.f input,label.f select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 8px;font-size:16px}
+label.f input{width:5.5em}
+.note{color:var(--mute);font-size:14px;margin:8px 0 0}
+.rep{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:14px;border-bottom:1px solid var(--line);padding:4px 0}.rep b{font-weight:700}.rep .x{min-height:32px;padding:0 10px;font-size:13px}
+.gs{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}.gs h3{font-size:17px}
+details{margin-top:10px}summary{cursor:pointer;font-weight:700;min-height:32px}
+.bars{display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) auto;gap:8px;align-items:center;font-size:14px}
+.bar .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.track{display:flex;height:18px;border-radius:5px;overflow:hidden;background:color-mix(in srgb,var(--line) 50%,transparent)}
+.track i{display:block;height:100%}
+.bar .v{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--mute)}
+.hist{display:flex;align-items:flex-end;gap:2px;height:130px;border-bottom:1px solid var(--line);margin-top:6px}
+.hist div{flex:1;background:var(--brick);border-radius:3px 3px 0 0;min-height:1px;position:relative}
+.hist div.s{background:var(--gold)}
+.hx{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:4px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:700;color:var(--mute);white-space:nowrap}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.t{white-space:nowrap;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;padding:1px 9px;border-radius:999px;font-weight:700;white-space:nowrap;font-size:13px}
+.p-real{background:var(--brick);color:#fff}.p-watch{background:var(--gold);color:#2a2418}.p-fake{background:var(--grey);color:#1b1a16}.p-spy{border:1px solid var(--line)}
+td ul{margin:0;padding-left:1.1em}td li{margin:1px 0}
+.pos{color:var(--brick)}.neg{color:var(--mute)}
+.err{color:var(--brick);font-weight:700}
+.ref td,.ref th{font-size:13px;padding:4px 6px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+  <h1 id="finding">來襲攻擊分析</h1>
+  <p id="sub">把盟友集結點看到的來襲貼進下方，按「分析」。所有計算都在你的瀏覽器裡完成，不會連到遊戲。</p>
+  <div class="figs" id="figs"></div>
+</header>
+
+<section class="band">
+  <div class="panel">
+    <h2>防守優先順序</h2>
+    <div class="scroll"><table class="stack" id="dt"></table></div>
+    <p class="note" id="dnote"></p>
+  </div>
+</section>
+
+<section class="band">
+  <div class="panel">
+    <h2>英雄偵測</h2>
+    <p class="note" id="hcnt"></p>
+    <div class="scroll"><table class="stack" id="ht"></table></div>
+    <p class="note">做法：同一村的多波假設競技場等級相同、兵種都是衝車或投石車，各自算出「超過 20 格那段要快幾倍才對得上」。大多數波次的倍率會落在同一個範圍（競技場），明顯多出一截的那一波，多出來的部分就是英雄鞋子。發現延遲越小，範圍越窄，越抓得準。</p>
+  </div>
+</section>
+
+<section class="band">
+  <div class="panel">
+    <h2>抵達時間軸</h2>
+    <div class="fig" id="tlbox"><svg id="tl" role="img" aria-label="各目標的來襲抵達時間軸"></svg></div>
+    <div class="legend"><span><i style="background:var(--brick)"></i>可能真攻</span><span><i style="background:var(--gold)"></i>待觀察</span><span><i style="background:var(--grey)"></i>可能 fake</span><span>■ 攻城　● 普攻　◆ 搶奪／偵察</span></div>
+  </div>
+</section>
+
+<section class="band two">
+  <div class="panel">
+    <h2>貼上來襲資料</h2>
+    <textarea id="src" spellcheck="false" aria-label="來襲資料"></textarea>
+    <div class="row">
+      <button class="btn main" id="go">分析</button>
+      <button class="btn" id="sample">載入範例</button>
+      <button class="btn" id="clear">清空</button>
+      <button class="btn" id="copy">複製結果到盟頻</button>
+    </div>
+    <div class="row">
+      <label class="f">集結點時區 <select id="tzin"></select></label>
+      <label class="f">顯示時區 <select id="tzout"></select></label>
+      <label class="f">複製當天日期 <input id="base" type="date" style="width:auto"></label>
+    </div>
+    <div class="row">
+      <label class="f">部隊速度倍率 <input id="mult" type="number" step="0.5" min="0.5" value="2"></label>
+      <label class="f">發現延遲上限（分） <input id="tol" type="number" step="5" min="0" value="30"></label>
+      <label class="f">競技場未知時試到 <input id="maxts" type="number" step="1" min="0" max="20" value="20"> 級</label>
+    </div>
+    <div class="row">
+      <label class="f">鞋子未知時候選 % <input id="bootl" type="text" value="25,50,75,100" style="width:10em"></label>
+      <label class="f">加速起算格數 <input id="th" type="number" step="1" min="0" value="20"></label>
+      <label class="f">已知敵方發兵時段<span id="wtz">（顯示時區 GMT+8）</span> <input id="w1" type="time" style="width:auto"> 到 <input id="w2" type="time" style="width:auto"></label>
+    </div>
+    <p class="note">3 倍速服倍率填 2（投石車 6、衝車 8 格／時），攻城模式行軍時間 ×2。競技場每級 +10%、鞋子 +X%，都只算超過 20 格的路段，鞋子要英雄同行才有效。「發現延遲上限」是盟友從敵人發兵到看見攻擊最多晚了幾分鐘，延遲越小，對得上的組合越少，判斷越準。已知發兵時段用顯示時區填，標籤上會寫出目前是哪個時區。</p>
+    <p class="note" id="msg"></p>
+    <div class="gs">
+      <h3>Google 試算表偵察資料</h3>
+      <div class="row">
+        <label class="f">試算表 ID 或網址 <input id="gsid" type="text" style="width:16em" value="1ZQ3IScVKyWiR1ytrYXBktWEdQ8wdTTMI8TS7pCRhohc"></label>
+        <label class="f">範圍 <input id="gsrange" type="text" style="width:12em" value="ScoutResult!A1:P1000"></label>
+        <button class="btn" id="gsload">從試算表載入</button>
+      </div>
+      <p class="note" id="gsmsg">會讀 Coordinate、Player、Village、Population、Army、Cranny、Scout Date、Raw Note 等欄，當成村莊情報；下方文字框手動寫的同座標村莊優先。</p>
+    </div>
+    <div class="gs" id="shbox">
+      <h3>盟友共用回報</h3>
+      <p class="note" id="shmsg">連線中…</p>
+      <div class="row">
+        <label class="f">你的名字 <input id="me" type="text" style="width:8em"></label>
+        <label class="f">被打的村 <input id="tname" type="text" style="width:8em" placeholder="例如 安仔大寶"></label>
+        <label class="f">座標 <input id="tcoord" type="text" style="width:7em" placeholder="38|10"></label>
+      </div>
+      <div class="row">
+        <button class="btn main" id="shsend" disabled>把文字框內容送給盟友</button>
+        <button class="btn" id="shscout" hidden disabled>分享偵察資料給盟友</button>
+        <label class="f"><input id="shlow" type="checkbox" style="width:auto;min-height:0"> 這份的讀取時間不一致（低把握）</label>
+        <label class="f"><input id="shuse" type="checkbox" checked style="width:auto;min-height:0"> 分析時合併所有盟友回報</label>
+      </div>
+      <div class="bars" id="shlist" style="margin-top:8px"></div>
+    </div>
+    <button class="btn" id="tpl" hidden>補上缺座標的來源村範本</button>
+    <details>
+      <summary>支援的格式</summary>
+      <p class="note"><b>A. 集結點格式</b>（一位盟友一段）：先寫 <code># 目標 名字 (x|y)</code>，下面直接貼集結點「來襲部隊」整段，像 <code>Attack by Kaiser from K03</code> 換行 <code>in 00:53:47 at 22:00:02</code>。複製時間會用 at 減 in 自動算出，日期取「複製當天日期」。展開後的兵種列（<code>? - - - - - ? - - - -</code>）會自動接到上一波：第 7 欄衝車、第 8 欄投石車、第 9 欄參議員／酋長、第 11 欄英雄。</p>
+      <p class="note"><b>B. 表格格式</b>（可從試算表直接貼，Tab 或逗號分隔）：<code>目標玩家, 目標座標, 攻擊者, 來源村, 來源座標, 類型, 抵達時間, 發現時間</code>。發現時間選填，但有了它才能推出部隊速度上限，是判斷最有力的一欄。</p>
+      <p class="note"><b>C. 村莊情報</b>：<code># 村莊情報</code> 下每行 <code>村名 (x|y), 人口, 備註</code>。集結點沒有座標，靠村名對上這裡的座標。備註可寫：主村、城市、15 田、9 田、米綠（米越多越可能是主力村）、主攻（已知錘子村）、fake 或 佯攻（曾經發 fake）、埋光 11/26（兵被清過）、競技場 1 或 無競技場。</p>
+      <p class="note"><b>D. 玩家設定</b>（選填）：<code># 玩家</code> 下每行 <code>玩家, 競技場等級, 鞋子%</code>，例如 <code>7先生, , 110</code>（競技場不知道就留空）。</p>
+      <p class="note"><b>F. 英雄</b>：<code># 英雄</code> 下每行 <code>英雄名, 鞋%, 村1 村2 村3</code>，例如 <code>X-PLOSIVE英雄, 85, 01村 02村 03村</code>。同一位英雄同一時間只能在一處：抓到它在某一波，同英雄其他村那段時間發的波就不可能帶英雄。只有一村一英雄時，也可以在村莊備註寫 <code>鞋 85</code>。村莊備註寫 <code>步兵 6</code> 或 <code>兵速 6</code>，英雄偵測會多試那個兵速。</p>
+      <p class="note"><b>G. 跳出與我方名冊</b>：在某一波的 in/at 那行下面寫 <code>跳出 01:16:00</code>，代表親眼看到攻擊跳出，發兵時間確定，那波延遲上限自動設 1 分鐘。表格格式在發現時間欄寫 <code>跳出 01:16</code> 也可以。<code># 我方村莊</code> 下每行 <code>村名 (x|y)</code>，之後只寫目標名稱就會自動對到座標。座標可寫 <code>38|10</code> 或 <code>38/10</code>。<code># 把握度 低</code> 表示下面這段讀取時間不一致。</p>
+      <p class="note"><b>E. 區段設定</b>：<code># 時區 +8</code> 讓下面的資料改用另一個時區（盟友設定不同時用）；<code># 發現延遲 5</code> 表示這位盟友是發兵後 5 分鐘內就看到的。目標名稱含「寶」「WW」「奇觀」會當成高價值目標。</p>
+      <p class="note">「複製時間／發現時間」代表那時攻擊已經在路上，所以真正的發兵時間只會更早，行軍時間只會更長，部隊速度只會更慢。</p>
+    </details>
+  </div>
+  <div>
+    <div class="panel">
+      <h2>誰發最多波</h2>
+      <div class="bars" id="atk"></div>
+      <div class="legend"><span><i style="background:var(--brick);border-radius:2px"></i>攻城</span><span><i style="background:#7a4a24;border-radius:2px"></i>普攻</span><span><i style="background:var(--grey);border-radius:2px"></i>搶奪／偵察</span></div>
+    </div>
+    <div class="panel" style="margin-top:16px">
+      <h2>抵達時間分布</h2>
+      <div class="hist" id="h1"></div><div class="hx" id="h1x"></div>
+      <h2 style="margin-top:18px">推估發兵時間分布</h2>
+      <div class="hist" id="h2"></div><div class="hx" id="h2x"></div>
+      <p class="note">有對得上的組合時，取所有組合推出的發兵時間的中點；沒有時，用最快可能兵速回推，再不行就假設帶投石車（逐波表標 *）。</p>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="panel">
+    <h2>來源村莊</h2>
+    <div class="scroll"><table class="stack" id="vt"></table></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="panel">
+    <details id="allbox">
+      <summary><h2 style="display:inline">全部波次彙整</h2> <span class="note" id="allcnt"></span></summary>
+      <div class="scroll" style="margin-top:8px"><table id="at"></table></div>
+      <div class="row"><button class="btn" id="copyall">複製這張表（可貼到試算表）</button></div>
+    </details>
+  </div>
+</section>
+
+<section class="band">
+  <div class="panel">
+    <h2>逐波判定</h2>
+    <div class="scroll"><table class="stack" id="wt"></table></div>
+    <p class="note">分數 70 以上判為可能真攻，45 到 69 待觀察，45 以下可能 fake。這是機率判斷，不是保證：聰明的對手會用 1 台投石車發 fake，讓速度看起來一樣。</p>
+  </div>
+</section>
+
+<section class="band">
+  <div class="panel">
+    <details id="aarbox">
+      <summary><h2 style="display:inline">AAR 研判摘要</h2> <span class="note">戰後檢討報告，依目前資料自動產生</span></summary>
+      <div class="row"><button class="btn main" id="aarcopy">複製 AAR</button><span class="note" id="aarmsg"></span></div>
+      <pre id="aar" style="white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;font:14px/1.6 'Noto Sans TC',sans-serif;margin-top:10px"></pre>
+    </details>
+  </div>
+</section>
+
+<section class="band">
+  <div class="panel">
+    <h2>判斷規則與兵種速度</h2>
+    <div class="two">
+      <ul class="note" style="margin:0;padding-left:1.2em">
+        <li>攻城模式要 1000 隻以上的兵且帶衝車，成本高，+30。搶奪 −10。</li>
+        <li>組合比對：把每種兵速 × 競技場 0–20 級 × 有鞋／沒鞋都算一次理論行軍時間，比集結點顯示的路程多 0 到「發現延遲上限」分鐘的才算對得上。同一村各波的競技場等級必須一致，會互相篩選。</li>
+        <li>只對得上投石車或衝車 +5（佯攻也用最慢的攻城兵種，所以只小幅加分）；要有鞋才對得上（英雄同行）+25；只有沒鞋對得上 −15（佯攻一律無鞋）；同一位英雄已確認在別波時，這波 −10；有鞋沒鞋都可以時，看最吻合的那組 ±5；全是無競技場 −5；落在已知發兵時段 +10，不在 −10。</li>
+        <li>對不上任何組合時，改用「無競技場、無鞋時最快可能的兵」判斷。顯示路程比最慢的投石車還久，代表數字有誤。</li>
+        <li>抓到英雄同行（兵種列第 11 欄，或表格類型欄寫「英雄」）直接判定真攻，分數至少 85。英雄偵測找到「同村加速倍率特別高」的那一波，分數至少 80；若也可解釋成衝車混投石車，至少 70。</li>
+        <li>最慢兵種分四類：投石車（3）、衝車（4，參議員／酋長同速）、步兵（5–7）、騎兵（9 以上）。優先看兵種列（第 1–3 欄當步兵、4–6 欄當騎兵），其次英雄偵測、組合比對、速度上限；對得上好幾類就全部列出。</li>
+        <li>攻城 +15（有人用攻城發 fake）。兵種列看得到衝車或投石車 +20，參議員／酋長 +30；只有一種兵、沒有攻城器 −10。</li>
+        <li>同一村對同一目標 3 秒內連續抵達 3 波以上（清兵＋車隊）+20，2 波 +10。</li>
+        <li>同一村同時打好幾個目標：它最多只有一支主力，波數最多那個目標 +5，其他 −15。</li>
+        <li>單波、非攻城 −5。來源村人口 &lt; 300 −10，來源村類型依米量加分：15 田 +15、9 田 +10、主村 +10、城市 +5、有米綠 +5（合計最多 +25）；都沒標但人口 ≥ 1000 +5，標了主攻 +25，標了 fake −20，近期兵被清過 −15。目標是寶物村或奇觀 +5。</li>
+        <li>某個友軍村 1 分鐘內湧進的波數（至少 3 波）比其他友軍村的中位數多 2 波以上：最密集那段的波次 +15，同目標其他波 +5。前後 5 分鐘內有 3 名以上攻擊者打同一目標 +5。基礎分 40。</li>
+      </ul>
+      <div class="scroll"><table class="ref" id="ref"></table></div>
+    </div>
+  </div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='atk-analyzer-v3';const FIELDS=['tzin','tzout','base','mult','tol','maxts','bootl','th','w1','w2','gsid','gsrange','me'];
+const UNITS=[['羅馬',['古羅馬步兵',6],['禁衛兵',5],['帝國兵',7],['使者騎士',16],['帝國騎士',14],['將軍騎士',10],['衝車',4],['火焰投石車',3],['參議員',4]],['條頓',['棍棒兵',7],['矛兵',7],['斧頭兵',6],['偵察兵',9],['聖騎士',10],['條頓騎士',9],['衝車',4],['投石車',3],['酋長',4]],['高盧',['方陣兵',7],['劍士',6],['探路者',17],['雷法師',19],['德魯伊騎兵',16],['海頓聖騎',13],['衝車',4],['投石車',3],['族長',5]]];
+const CLASSES=[3,4,5,6,7,9,10,13,14,16,17,19];
+const SAMPLE=`# 目標 小麥 (16|40)
+Inbound troops (3)
+ Attack by Kaiser from K03
+in 00:53:47 at 22:00:02
+ Attack by Brutus from B-2
+in 00:53:46 at 22:00:01
+?    -    -    -    -    -    -    -    -    -    -
+ Raid by Nyx from N1
+in 00:53:48 at 22:00:03
+
+# 攻擊表
+狐狸, (13|44), Kaiser, K01, (-12|30), 攻城, 2026-12-08 22:00:01, 2026-12-08 15:38:00
+狐狸, (13|44), Kaiser, K01, (-12|30), 攻擊, 2026-12-08 22:00:01, 2026-12-08 17:20:00
+狐狸, (13|44), Kaiser, K01, (-12|30), 攻擊, 2026-12-08 22:00:02, 2026-12-08 17:20:00
+狐狸, (13|44), Kaiser, K01, (-12|30), 攻擊, 2026-12-08 22:00:02, 2026-12-08 17:20:00
+狐狸, (13|44), Brutus, B-Main, (40|60), 攻擊, 2026-12-08 22:00:03, 2026-12-08 20:55:00
+狐狸, (13|44), Nyx, N1, (30|20), 攻擊, 2026-12-08 22:00:04, 2026-12-08 21:03:00
+阿光, (9|48), Kaiser, K01, (-12|30), 攻擊, 2026-12-08 22:00:00, 2026-12-08 21:15:00
+阿光, (9|48), Kaiser, K05, (-20|35), 攻擊, 2026-12-08 22:00:02, 2026-12-08 21:15:00
+阿光, (9|48), Brutus, B-2, (38|70), 搶奪, 2026-12-08 22:00:05, 2026-12-08 21:15:00
+雷雷, (18|47), Brutus, B-Main, (40|60), 攻城, 2026-12-08 22:00:02, 2026-12-08 16:15:00
+雷雷, (18|47), Brutus, B-Main, (40|60), 攻擊, 2026-12-08 22:00:03, 2026-12-08 19:00:00
+雷雷, (18|47), Brutus, B-Main, (40|60), 攻擊, 2026-12-08 22:00:03, 2026-12-08 19:00:00
+雷雷, (18|47), Nyx, N1, (30|20), 攻擊, 2026-12-08 22:00:01, 2026-12-08 21:20:00
+包子, (11|39), Kaiser, K03, (-5|22), 攻擊, 2026-12-08 22:00:02, 2026-12-08 21:30:00
+包子, (11|39), Nyx, N1, (30|20), 攻擊, 2026-12-08 22:00:01, 2026-12-08 21:30:00
+包子, (11|39), Kaiser, K05, (-20|35), 攻擊, 2026-12-08 22:00:04, 2026-12-08 21:30:00
+
+# 村莊情報
+K01 (-12|30), 1180, 城市
+K03 (-5|22), 420
+K05 (-20|35), 260, 埋光 11/26
+B-Main (40|60), 980, 城市
+B-2 (38|70), 310
+N1 (30|20), 760
+
+# 玩家
+Kaiser, , 50
+Brutus, , 75`;
+
+let TZIN=1,TZOUT=8;
+const today=()=>{const d=new Date(Date.now()+TZOUT*36e5);return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0')};
+const COORD=/\(?\s*(-?\d{1,3})\s*[|/]\s*(-?\d{1,3})\s*\)?/;
+function coord(s){const m=String(s||'').match(COORD);return m?{x:+m[1],y:+m[2],k:m[1]+'|'+m[2]}:null}
+let CUR_BASE=null;
+function baseParts(){const v=CUR_BASE||$('base').value||today();const [y,m,d]=v.split('-').map(Number);return {y,m,d}}
+const mk=(y,m,d,h,mi,s,tz)=>Date.UTC(y,m-1,d,h,mi,s)-tz*36e5;
+function ptime(s,tz=TZIN){
+  s=String(s||'').trim();if(!s)return null;
+  const t=s.match(/(\d{1,2}):(\d\d)(?::(\d\d))?/);if(!t)return null;
+  let {y,m,d}=baseParts();let dm;
+  if(dm=s.match(/(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/)){y=+dm[1];m=+dm[2];d=+dm[3]}
+  else if(dm=s.match(/(\d{1,2})\.(\d{1,2})\.(\d{2,4})/)){d=+dm[1];m=+dm[2];y=+dm[3];if(y<100)y+=2000}
+  else if(dm=s.match(/(\d{1,2})\/(\d{1,2})(?!\d)/)){m=+dm[1];d=+dm[2]}
+  return {ms:mk(y,m,d,+t[1],+t[2],+(t[3]||0),tz),dated:!!dm};
+}
+function ptype(s){s=String(s||'');if(/siege|攻城|圍城/i.test(s))return 'siege';if(/raid|搶奪|掠奪/i.test(s))return 'raid';if(/spy|scout|偵察|偵查/i.test(s))return 'spy';return 'attack'}
+function fixDay(arr,seen){if(arr&&seen&&!arr.dated&&arr.ms<seen.ms)arr.ms+=864e5;return arr}
+const IMP=/寶|WW|奇觀|wonder|treasur/i;
+const JUNK=/^(inbound troops|incoming|來襲部隊|來襲|部隊)\b.*$|^[\s?*\-–—·.]*$/i;
+const TROOPROW=/^[\s*?\-–\d]+$/;
+function parse(text,defTol){CUR_BASE=null;let REP='';
+  const waves=[],vill={},players={},errs=[],heroDefs=[],roster={};let sec='atk',tgt=null,copy=null,pend=null,last=null,tz=TZIN,tol=defTol,low=false;
+  const push=(o,arr,seen,line)=>{const w={by:REP,tName:tgt?tgt.name:'未指定',tc:tgt?tgt.c:null,tImp:tgt?tgt.imp:false,atk:o.atk,oName:o.oName,oc:o.oc,type:o.type,arr,seen,line,comp:null,tol,lowConf:low};waves.push(w);last=w};
+  let m0;text.split(/\r?\n/).forEach((raw,i)=>{
+    const line=raw.trim();if(!line||line.startsWith('//'))return;
+    if(line.startsWith('#')){
+      const h=line.replace(/^#+/,'').trim();pend=null;last=null;let m;
+      if(/^(村莊|村庄|情報|來源村)/.test(h)){sec='vil';return}
+      if(/^(玩家|攻擊者設定|players?)/i.test(h)){sec='ply';return}
+      if(/^英雄/.test(h)){sec='hero';return}
+      if(/^(我方村莊|我方|友軍村莊)/.test(h)){sec='own';return}
+      if(m=h.match(/^把握度\s*(低|中|高)/)){low=m[1]==='低';return}
+      if(m=h.match(/^(?:時區|timezone|tz)\s*(?:GMT|UTC)?\s*([+-]?\d+(?:\.\d+)?)/i)){tz=+m[1];return}
+      if(m=h.match(/^(?:發現延遲|延遲)\s*(\d+(?:\.\d+)?)/)){tol=+m[1];return}
+      if(/^(目標|target)/i.test(h)){sec='atk';const c=coord(h);const nm=h.replace(/^(目標|target)[:：]?/i,'').replace(COORD,'').trim();tgt={name:nm||(c?c.k:'未指定'),c,imp:IMP.test(nm)};copy=null;return}
+      if(/^(複製時間|觀察時間|copy)/i.test(h)){copy=ptime(h.replace(/^\S+/,''),tz);return}
+      if(m=h.match(/^日期\s*(\d{4}-\d{1,2}-\d{1,2})/)){CUR_BASE=m[1];return}
+      if(/^回報/.test(h)){REP=h.replace(/^回報\s*/,'');sec='atk';tgt=null;copy=null;tz=TZIN;tol=defTol;CUR_BASE=null;low=false;return}
+      sec='atk';return;
+    }
+    if(sec==='vil'){const c=coord(line);if(!c){errs.push(i+1);return}const nm=line.slice(0,line.search(COORD)).replace(/[,\t，]\s*$/,'').trim();const rest=line.slice(line.search(COORD)).replace(COORD,'').split(/[,\t，]/).map(s=>s.trim()).filter(Boolean);const pop=rest.length&&/^\d+$/.test(rest[0])?+rest.shift():null;const note=rest.join(' ');const tsm=note.match(/(?:競技場|TS)\s*(\d{1,2})/i);vill[c.k]={c,name:nm,pop,note,ts:tsm?Math.min(20,+tsm[1]):/無競技場|沒競技場|no ts/i.test(note)?0:null,city:/城市|city/i.test(note),hammer:/主攻|hammer|錘/i.test(note),fake:/fake|假|佯/i.test(note),wiped:/埋光|清空|被清|wiped|死兵|死了|撞死/i.test(note),boots:(note.match(/鞋\s*(\d{1,3})\s*%?/)||[])[1]!=null?+(note.match(/鞋\s*(\d{1,3})/)[1]):null,speed:(note.match(/(?:兵速|步兵)\s*(\d{1,2})/)||[])[1]?+note.match(/(?:兵速|步兵)\s*(\d{1,2})/)[1]:null};return}
+    if(sec==='hero'){const f=line.split(/\t|,|，/).map(s=>s.trim());const b=parseFloat(String(f[1]||'').replace('%',''));if(!f[0]||isNaN(b)){errs.push(i+1);return}heroDefs.push({name:f[0],boots:b,villages:f.slice(2).join(' ').split(/[\s、]+/).filter(Boolean)});return}
+    if(sec==='own'){const c=coord(line);if(!c){errs.push(i+1);return}const nm=line.slice(0,line.search(COORD)).replace(/[,\t，]\s*$/,'').trim();if(nm)roster[nm.toLowerCase()]={name:nm,c};return}
+    if(m0=line.match(/^(?:看到)?跳出\s*[:：]?\s*((?:\d{4}-\d{1,2}-\d{1,2}\s+)?\d{1,2}:\d\d(?::\d\d)?)/)){if(last){const t=ptime(m0[1],tz);if(t){let ms=t.ms;if(!t.dated){while(ms>last.arr)ms-=864e5;while(last.arr-ms>864e5)ms+=864e5}last.seen=ms;last.tol=1;last.live=true}}return}
+    if(sec==='ply'){const f=line.split(/\t|,|，/).map(s=>s.trim());if(!f[0]){errs.push(i+1);return}const num=x=>x!==undefined&&x!==''&&!isNaN(+x)?+x:null;players[f[0]]={ts:num(f[1]),boots:num((f[2]||'').replace('%',''))};return}
+    if(TROOPROW.test(line)&&/[?\d]/.test(line)&&/-/.test(line)){if(last)last.comp=line.split(/\s+/).filter(Boolean);return}
+    if(JUNK.test(line))return;
+    const dur=line.match(/(?:^|\s)(?:in|剩餘|還有)\s*(\d{1,3}):(\d\d):(\d\d)/i);
+    const at=line.match(/(?:^|\s)(?:at|抵達|於)\s*((?:\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}\s+)?\d{1,2}:\d\d:\d\d)/i);
+    const hasBy=/(?:\bby\b|由)\s*.+?\s+(?:from|來自|從)\s/i.test(line+' ');
+    if(hasBy){
+      const by=line.match(/(?:\bby\b|由)\s*(.+?)\s+(?:from|來自|從)\s/i);
+      const fr=(line+' ').match(/(?:\bfrom\b|來自|從)\s*(.+?)\s*(?:\s(?:in|at|剩餘|還有|抵達)\s|$)/i);
+      const fs=fr?fr[1].trim():'?';
+      pend={atk:by?by[1].trim():'?',oName:fs.replace(COORD,'').trim()||fs,oc:coord(fs),type:ptype(line)};last=null;
+    }
+    if(pend&&(dur||at)){
+      let arr=null,seen=null;
+      if(dur&&copy){seen=copy.ms;arr=copy.ms+((+dur[1])*3600+(+dur[2])*60+(+dur[3]))*1000}
+      else if(dur&&at){const a=ptime(at[1],tz);const d=((+dur[1])*3600+(+dur[2])*60+(+dur[3]))*1000;
+        if(a.dated){arr=a.ms;seen=arr-d}else{const {y,m,d:dd}=baseParts();const day0=mk(y,m,dd,0,0,0,tz);const sc=(((a.ms-day0-d)%864e5)+864e5)%864e5;seen=day0+sc;arr=seen+d}}
+      else if(at){const a=fixDay(ptime(at[1],tz),copy);arr=a.ms;seen=copy?copy.ms:null}
+      if(arr==null){errs.push(i+1);pend=null;return}
+      push(pend,arr,seen,i+1);pend=null;return;
+    }
+    if(hasBy)return;
+    const f=line.split(/\t|,|，/).map(s=>s.trim());
+    if(f.length<7){errs.push(i+1);return}
+    if(/目標|target/i.test(f[0])&&/類型|type/i.test(f[5]))return;
+    const seen=ptime(f[7],tz);const arr=fixDay(ptime(f[6],tz),seen);const liveT=/跳出/.test(f[7]||'');
+    if(!arr){errs.push(i+1);return}
+    const keep=tgt;tgt={name:f[0]||'?',c:coord(f[1]),imp:IMP.test(f[0])};push({atk:f[2]||'?',oName:f[3]||'?',oc:coord(f[4]),type:ptype(f[5])},arr.ms,seen?seen.ms:null,i+1);if(/英雄|hero/i.test(f[5]))last.heroMark=true;if(liveT&&last.seen!=null){last.tol=1;last.live=true}tgt=keep;
+  });
+  CUR_BASE=null;return {waves,vill,players,errs,heroDefs,roster};
+}
+
+// 行軍時間（小時）：前 TH 格用原速，超過部分乘上 (1+鞋子)×(1+競技場)
+function travel(d,v,f,TH){return d<=TH?d/v:TH/v+(d-TH)/(v*f)}
+const UNAME={3:'投石車',4:'衝車／參議員',5:'禁衛兵／族長',6:'慢步兵',7:'步兵',9:'偵察／騎',10:'騎兵',13:'騎兵',14:'騎兵',16:'快騎兵',17:'探路者',19:'雷法師'};
+// 來源村類型：米越多越可能是主力村
+function vtype(v){const n=v.note||'';const tags=[];let pts=0;
+  if(/15\s*(田|c|米|crop)/i.test(n)){tags.push('15 田');pts+=15}else if(/9\s*(田|c|米|crop)/i.test(n)){tags.push('9 田');pts+=10}
+  if(/主村|capital/i.test(n)){tags.push('主村');pts+=10}
+  if(v.city){tags.push('城市');pts+=5}
+  if(/米綠|米綠洲|crop oasis/i.test(n)){tags.push('有米綠');pts+=5}
+  return {tags,pts}}
+// 最慢兵種分四類：投石車(3)、衝車(4，含參議員／酋長)、步兵(5–7)、騎兵(9 以上)
+const CLS4=[['cat','投石車'],['ram','衝車'],['inf','步兵'],['cav','騎兵']];
+const cls4=sp=>sp<=3?'cat':sp<=4?'ram':sp<=7?'inf':'cav';
+function slowType(w){
+  if(w.has){const c=w.comp.map(t=>t!=='-');const k=c[7]?'cat':c[6]||c[8]?'ram':c.slice(0,3).some(Boolean)?'inf':c.slice(3,6).some(Boolean)?'cav':null;if(k)return {set:[k],src:'兵種列'}}
+  if(w.heroSus&&!w.heroSus.alt)return {set:[cls4(w.heroSus.s)],src:'英雄偵測'};
+  if(w.matches.length){const st=new Set(w.matches.map(m=>cls4(m.s)));return {set:CLS4.map(x=>x[0]).filter(k=>st.has(k)),src:'組合比對'}}
+  if(w.fast){const st=new Set(CLASSES.filter(x=>x<=w.fast).map(cls4));return {set:CLS4.map(x=>x[0]).filter(k=>st.has(k)),src:'速度上限'}}
+  return null;
+}
+const slowTxt=st=>!st?'—':st.set.length===4?'無法判斷':st.set.map(k=>CLS4.find(x=>x[0]===k)[1]).join('或');
+function analyze(waves,vill,players,cfg,heroDefs=[],roster={}){
+  const {mult,TH,maxTS,bootList,win}=cfg;
+  const by=(a,f)=>a.reduce((m,x)=>((m[f(x)]=m[f(x)]||[]).push(x),m),{});
+  const byName={};Object.values(vill).forEach(v=>{if(v.name)(byName[v.name.toLowerCase()]=byName[v.name.toLowerCase()]||[]).push(v)});
+  const missing=new Map();
+  waves.forEach((w,i)=>{
+    w.id=i+1;
+    if(!w.tc){const o=roster[String(w.tName).toLowerCase()];if(o)w.tc=o.c}
+    if(!w.oc){const vs=byName[w.oName.toLowerCase()];const v=vs&&(vs.find(x=>x.player&&x.player.toLowerCase()===w.atk.toLowerCase())||vs[0]);if(v)w.oc=v.c;else missing.set(w.oName,w.atk)}
+    w.tKey=w.tc?w.tc.k:w.tName;w.oKey=w.oc?w.oc.k:w.atk+'/'+w.oName;
+    w.dist=w.tc&&w.oc?Math.hypot(w.tc.x-w.oc.x,w.tc.y-w.oc.y):null;
+    w.v=vill[w.oc?.k]||null;const p=players[w.atk]||{};w.p=p;
+    // 英雄綁村莊：# 英雄 區塊 > 村莊備註「鞋 85」 > 玩家設定
+    const hd=heroDefs.find(H=>H.villages.some(x=>x.toLowerCase()===w.oName.toLowerCase()||(w.oc&&coord(x)?.k===w.oc.k)));
+    if(hd){w.heroName=hd.name;w.heroBoots=hd.boots}else if(w.v&&w.v.boots!=null){w.heroName=w.oName+' 的英雄';w.heroBoots=w.v.boots}else if(p.boots!=null){w.heroName=w.atk+' 的英雄';w.heroBoots=p.boots}else{w.heroName=null;w.heroBoots=null}
+    const c=w.comp?w.comp.map(t=>t!=='-'):null;w.has=c?{ram:!!c[6],cat:!!c[7],chief:!!c[8],hero:c.length>=11?!!c[10]:null,types:c.slice(0,6).filter(Boolean).length}:null;
+    w.sm=w.type==='siege'?2:1;
+    const T=w.seen!=null?(w.arr-w.seen)/36e5:null;w.T=T;w.matches=[];
+    if(w.dist==null||T==null||T<=0){w.fast=null;return}
+    // 保守：無競技場、無鞋時最快可能的兵
+    const ok=CLASSES.filter(s=>travel(w.dist,s*mult,1,TH)*w.sm>=T-1/60);w.fast=ok.length?ok[ok.length-1]:0;
+    const tsSet=w.v&&w.v.ts!=null?[w.v.ts]:p.ts!=null?[p.ts]:Array.from({length:maxTS+1},(_,k)=>k);
+    const bSet=w.has&&w.has.hero===false?[0]:w.heroBoots!=null?[...new Set([0,w.heroBoots])]:[...new Set([0,...bootList])];
+    for(const s of CLASSES)for(const ts of tsSet)for(const b of bSet){
+      const t=travel(w.dist,s*mult,(1+b/100)*(1+ts/10),TH)*w.sm;const diff=(t-T)*60;
+      if(diff>=-1&&diff<=w.tol){const send=w.arr-t*36e5;w.matches.push({s,ts,b,diff,send,inWin:win?send>=win[0]-6e4&&send<=win[1]+6e4:null})}
+    }
+  });
+  // 競技場可升可降，不強制同村一致；只記錄每波對得上的等級
+  const og=by(waves,w=>w.oKey);
+  waves.forEach(w=>{w.tsInfer=w.matches.length?[...new Set(w.matches.map(m=>m.ts))].sort((a,b)=>a-b):null;if(w.matches.length)w.sendLo=Math.min(...w.matches.map(m=>m.send))});
+  // 英雄偵測：同村、同兵速（衝車或投石車）下，各波需要的加速倍率 F（超過 TH 格部分的速度倍數）
+  const heroes=[];
+  const Frange=(w,s)=>{if(w.dist==null||w.T==null||w.T<=0||w.dist<=TH)return null;const v=s*mult;const need=t=>{const rest=t/w.sm-TH/v;return rest<=0?Infinity:(w.dist-TH)/(v*rest)};
+    const hi=need(w.T),lo=need(w.T+w.tol/60);if(!isFinite(hi)||hi<1-1e-3)return null;return [Math.max(1,lo),hi]};
+  for(const k in og){const ws=og[k].filter(w=>w.type!=='spy'&&!w.lowConf);if(ws.length<2)continue;
+    const vsp=ws[0].v&&ws[0].v.speed;
+    for(const s of vsp?[...new Set([3,4,vsp])]:[3,4]){
+      const rs=ws.map(w=>({w,r:Frange(w,s)})).filter(x=>x.r);if(rs.length<2)continue;
+      rs.sort((a,b)=>a.r[1]-b.r[1]);const base=rs[0].r;let bLo=base[0],bHi=base[1];const grp=[rs[0]];
+      for(const x of rs.slice(1)){if(x.r[0]<=bHi*1.02){grp.push(x);bLo=Math.max(bLo,x.r[0]);bHi=Math.min(bHi,x.r[1])}}
+      if(bLo>bHi)continue;
+      rs.filter(x=>!grp.includes(x)&&x.r[0]>bHi*1.02).forEach(x=>{
+        const bootLo=x.r[0]/bHi-1,bootHi=x.r[1]/bLo-1;
+        // 另一種解釋：這波其實是衝車、其他是投石車
+        let alt=false;if(s===3){const r4=Frange(x.w,4);if(r4&&r4[0]<=bHi*1.02&&r4[1]>=bLo*.98)alt=true}
+        const pb=x.w.heroBoots;const fits=pb!=null?(pb/100>=bootLo-.05&&pb/100<=bootHi+.05):null;
+        if(fits===false)return;
+        const f={w:x.w,s,base:[bLo,bHi],ts:[Math.max(0,Math.ceil((bLo-1)*10-1e-9)),Math.min(20,Math.floor((bHi-1)*10+1e-9))],boot:[Math.max(0,bootLo),bootHi],alt,fits,n:grp.length};
+        if(!x.w.heroSus||x.w.heroSus.alt)x.w.heroSus=f;heroes.push(f)});
+    }
+  }
+  // 同一位英雄同一時間只能在一處
+  const hasHeroEv=w=>(w.has&&w.has.hero)?4:w.heroMark?4:(w.heroSus&&!w.heroSus.alt)?3:(w.matches.length&&w.matches.every(m=>m.b>0))?2:0;
+  const hg=by(waves.filter(w=>w.heroName),w=>w.heroName);
+  for(const k in hg){const ws=hg[k];const ev=ws.filter(w=>hasHeroEv(w)>0).sort((a,b)=>hasHeroEv(b)-hasHeroEv(a)||(Math.min(...(a.matches.length?a.matches:[{diff:99}]).map(m=>Math.abs(m.diff))))-(Math.min(...(b.matches.length?b.matches:[{diff:99}]).map(m=>Math.abs(m.diff)))));
+    if(!ev.length)continue;const ch=ev[0];ch.heroChosen=true;if(ev.length>1)ch.heroRivals=ev.length-1;
+    const s0=ch.sendLo!=null?ch.sendLo:-Infinity,e0=ch.sendLo!=null?ch.arr+(ch.arr-ch.sendLo):Infinity;
+    ws.forEach(w=>{if(w===ch)return;const sw=w.sendLo!=null?w.sendLo:null;if(sw!=null&&isFinite(s0)&&(sw<s0-6e4||sw>e0))return;
+      w.heroElsewhere=ch;if(w.heroSus){w.heroSusDropped=w.heroSus;w.heroSus=null}
+      const nb=w.matches.filter(m=>m.b===0);if(nb.length){w.matches=nb}else if(w.matches.length)w.heroConflict=true});
+  }
+  const tg=by(waves,w=>w.tKey);
+  // 密集度：同一目標 1 分鐘內抵達的波數，和其他友軍村比較
+  const DEN={};for(const k in tg){const a=tg[k].filter(w=>w.type!=='spy').map(w=>w.arr).sort((x,y)=>x-y);
+    tg[k].forEach(w=>{w.dens=Math.max(0,...a.filter(s=>s<=w.arr&&w.arr-s<=6e4).map(s=>a.filter(b=>b>=s&&b-s<=6e4).length))});DEN[k]=Math.max(0,...tg[k].map(w=>w.dens))}
+  for(const k in tg){const others=Object.keys(DEN).filter(x=>x!==k&&tg[x].length>=2).map(x=>DEN[x]).sort((a,b)=>a-b);
+    const med=others.length?others[Math.floor((others.length-1)/2)]:0;const d=DEN[k];
+    tg[k].forEach(w=>{w.tDen=d;w.denseT=d>=3&&others.length>0&&d>=med+2;w.denMed=med})}
+  waves.forEach(w=>{w.conv=new Set(tg[w.tKey].filter(x=>Math.abs(x.arr-w.arr)<=3e5).map(x=>x.atk)).size});
+  for(const k in og){
+    const ws=og[k].filter(w=>w.type!=='spy');const per=by(ws,w=>w.tKey);const keys=Object.keys(per);
+    const rank=t=>per[t].length*10+per[t].filter(w=>w.type==='siege').length*5;
+    keys.sort((a,b)=>rank(b)-rank(a));const prim=keys.length>1&&rank(keys[0])===rank(keys[1])?null:keys[0];
+    ws.forEach(w=>{w.oTargets=keys.length;w.primary=w.tKey===prim;
+      const grp=per[w.tKey].map(x=>x.arr).sort((a,b)=>a-b);
+      w.train=Math.max(...grp.map(a=>grp.filter(b=>b>=a&&b-a<=3000).length))});
+  }
+  waves.forEach(w=>{
+    const r=[];let s=40;const add=(d,t)=>{s+=d;r.push([d,t])};
+    if(w.type==='spy'){w.score=10;w.verdict='spy';w.reasons=[[0,'偵察，不列入真假判斷']];return}
+    if(w.type==='siege')add(15,'攻城模式（需 1000+ 兵和衝車，但也有人用攻城發 fake）');
+    if(w.type==='raid')add(-10,'搶奪，通常不是主力');
+    const h=w.has;
+    if(h){
+      if(h.chief)add(30,'看得到參議員／酋長欄：征服攻擊');
+      if(h.cat||h.ram)add(20,`看得到${[h.ram&&'衝車',h.cat&&'投石車'].filter(Boolean).join('和')}`);
+      else if(h.types<=1&&!h.chief)add(-10,'只有一種兵、沒有攻城器，典型 fake 組成（例如 1 隻方陣兵）');
+
+    }
+    const M=w.matches;
+    if(w.lowConf)r.push([0,'這份回報的讀取時間不一致：組合只列候選，不拿來加減分']);
+    if(w.live)r.push([0,'親眼看到攻擊跳出：發兵時間確定，組合比對最準']);
+    if(w.heroElsewhere)add(-10,`${w.heroName}已在 ${w.heroElsewhere.atk}・${w.heroElsewhere.oName} → ${w.heroElsewhere.tName} 那波，這波不可能帶英雄`);
+    if(w.heroConflict)r.push([0,'只有「帶鞋」對得上，但這位英雄在別波：時間可能讀錯，或兵種不同']);
+    if(w.heroRivals)r.push([0,`${w.heroName}另有 ${w.heroRivals} 波也像帶英雄，同一時間只可能有一波是真的，這波證據最強`]);
+    if(M.length&&!w.lowConf){
+      const maxS=Math.max(...M.map(m=>m.s)),allB=M.every(m=>m.b>0),noB=M.every(m=>m.b===0),ts0=M.every(m=>m.ts===0);
+      if(maxS<=3)add(5,'只對得上投石車速度（佯攻也常用投石車，只小幅加分）');else if(maxS<=4)add(5,'只對得上衝車或投石車速度');
+      else if(Math.min(...M.map(m=>m.s))>=5)add(-5,'對得上的都比攻城器快，沒帶車');
+      if(allB)add(25,'要英雄鞋才對得上：英雄同行，主力通常跟英雄走');
+      else if(noB&&!(w.has&&w.has.hero===false))add(-15,'只有「沒鞋」對得上：英雄不在這波（佯攻一律無鞋）');
+      else if(!allB&&!noB){const best=M.reduce((x,y)=>Math.abs(y.diff)<Math.abs(x.diff)?y:x);best.b>0?add(5,'最吻合的組合有鞋'):add(-5,'最吻合的組合沒鞋（'+comboTxt(best)+'）')}
+      if(ts0)add(-5,'對得上的都是無競技場（真攻村通常有競技場）');
+      if(win){M.some(m=>m.inWin)?add(10,'推出的發兵時間落在已知發兵時段'):add(-10,'推出的發兵時間不在已知發兵時段')}
+    }else if(w.fast!=null&&!w.lowConf&&!M.length){
+      if(w.fast===0)r.push([0,'顯示路程比最慢的投石車還久，這個數字可能有誤']);
+      else{r.push([0,`發現延遲 ${w.tol} 分內沒有組合對得上，改用最快可能兵速判斷`]);
+        if(w.fast<=3)add(5,'行軍時間長到只可能是投石車');else if(w.fast<=4)add(5,'最快只可能是衝車／參議員速度');else if(w.fast<=5)add(5,'最快只到速度 5 的兵');}
+    }else if(w.dist==null)r.push([0,'缺來源座標，無法算距離和組合']);
+    if(w.train>=3)add(20,`同村 ${w.train} 波在 3 秒內接連抵達`);else if(w.train===2)add(10,'同村 2 波接連抵達');
+    if(w.oTargets>=2)w.primary?add(5,`此村同時打 ${w.oTargets} 個目標，這裡波數最多`):add(-15,`此村同時打 ${w.oTargets} 個目標，要嘛是 fake 要嘛是分兵`);
+    if(w.train===1&&w.type!=='siege'&&!(h&&(h.cat||h.ram||h.chief)))add(-5,'單波孤攻');
+    const v=w.v;if(v){if(v.hammer)add(25,'已知主攻村');if(v.fake)add(-20,'此村曾發 fake');if(v.wiped)add(-15,'此村兵力近期被清過');if(v.pop!=null&&v.pop<300)add(-10,`來源村只有 ${v.pop} 人口`);
+      const vt=vtype(v);if(vt.pts){add(Math.min(25,vt.pts),`來源村是${vt.tags.join('、')}：米多，養得起大軍`)}else if((v.pop||0)>=1000)add(5,'來源村人口 1000 以上');}
+    if(w.tImp)add(5,'目標是寶物村或奇觀');
+    if(w.denseT)w.dens===w.tDen?add(15,`此目標有 ${w.tDen} 波在 1 分鐘內抵達，比其他友軍村（中位數 ${w.denMed}）密集得多`):add(5,'此目標是波次最密集的友軍村之一');
+    if(w.conv>=3)add(5,`前後 5 分鐘內有 ${w.conv} 名攻擊者打同一目標`);
+    const hero=(h&&h.hero)||w.heroMark;
+    w.slowT=slowType(w);
+    w.score=Math.max(0,Math.min(100,s));if(hero){w.score=Math.max(w.score,85);r.unshift([0,'抓到英雄同行：直接判定真攻'])}
+    else if(w.heroSus){const f=w.heroSus;w.score=Math.max(w.score,f.alt?70:80);r.unshift([0,`同村其他 ${f.n} 波以${UNAME[f.s]||'速度 '+f.s}速度算加速倍率約 ${f.base[0].toFixed(2)}–${f.base[1].toFixed(2)}，這波多出鞋子 ${Math.round(f.boot[0]*100)}–${Math.round(f.boot[1]*100)}%：疑似英雄同行`+(f.alt?'（也可能這波是衝車、其他是投石車）':'')+(f.fits?'，和已知鞋子吻合':'')])}
+    w.verdict=w.score>=70?'real':w.score>=45?'watch':'fake';w.reasons=r;
+    const clsSet=new Set(M.map(m=>cls4(m.s)+'/'+(m.b>0)));
+    w.conf=w.lowConf||w.dist==null||w.T==null?'低':(w.live||hero||(w.heroSus&&!w.heroSus.alt&&w.heroSus.fits)||(M.length&&clsSet.size===1&&w.tol<=10))?'高':'中';
+    if(M.length){const ss=M.map(m=>m.send);w.sendLo=Math.min(...ss);w.sendHi=Math.max(...ss);w.send=(w.sendLo+w.sendHi)/2;w.assumed=false}
+    else{const inf=w.fast!=null&&w.fast>0&&w.fast<=5;w.assumed=!inf;w.send=w.dist!=null?w.arr-travel(w.dist,(inf?w.fast:3)*mult,1,TH)*w.sm*36e5:null;w.sendLo=w.sendHi=w.send}
+  });
+  return {tg,og,missing,heroes};
+}
+
+const VLABEL={real:'可能真攻',watch:'待觀察',fake:'可能 fake',spy:'偵察'};
+const TLABEL={siege:'攻城',attack:'攻擊',raid:'搶奪',spy:'偵察'};
+const COL={real:'var(--brick)',watch:'var(--gold)',fake:'var(--grey)',spy:'var(--grey)'};
+let multiDay=false;
+const FASTN=f=>f<=3?'投石車':f<=4?'衝車／參議員':f<=5?'禁衛兵／族長':f<=7?'步兵':f<=10?'慢騎兵':'快騎兵';
+const fmt=ms=>{const d=new Date(ms+TZOUT*36e5);const t=[d.getUTCHours(),d.getUTCMinutes(),d.getUTCSeconds()].map(n=>String(n).padStart(2,'0')).join(':');return multiDay?`${d.getUTCMonth()+1}/${d.getUTCDate()} ${t}`:t};
+const dayOf=ms=>{const d=new Date(ms+TZOUT*36e5);return d.getUTCMonth()+'/'+d.getUTCDate()};
+const comboTxt=m=>`${UNAME[m.s]||'速度'+m.s}・競技場${m.ts}・${m.b?'鞋'+m.b+'%':'無鞋'}（${m.diff>=0?'+':''}${m.diff.toFixed(1)}分）`;
+const fmtH=h=>{const m=Math.round(h*60);return Math.floor(m/60)+':'+String(m%60).padStart(2,'0')};
+let W=[],TG={},MISS=new Map();
+
+function run(){
+  const text=$('src').value;const sv={text};FIELDS.forEach(id=>sv[id]=$(id).value);try{localStorage.setItem(KEY,JSON.stringify(sv))}catch(e){}
+  TZIN=+$('tzin').value;TZOUT=+$('tzout').value;$('wtz').textContent=`（顯示時區 GMT${TZOUT>=0?'+':''}${TZOUT}）`;
+  let win=null;if($('w1').value&&$('w2').value){const {y,m,d}=baseParts();const tm=v=>v.split(':').map(Number);const [a1,a2]=tm($('w1').value),[b1,b2]=tm($('w2').value);let A=mk(y,m,d,a1,a2,0,TZOUT),B=mk(y,m,d,b1,b2,0,TZOUT);if(B<A)B+=864e5;win=[A,B]}
+  const cfg={mult:Math.max(.1,+$('mult').value||1),TH:Math.max(0,+$('th').value||0),maxTS:Math.max(0,Math.min(20,+$('maxts').value||0)),bootList:$('bootl').value.split(/[,，\s]+/).map(Number).filter(x=>x>0),win};
+  const shared=$('shuse').checked?REPORTS.map(r=>`\n# 回報 ${r.by||''}\n# 時區 ${r.tz}\n# 日期 ${r.base}\n# 發現延遲 ${r.tol}\n${r.low?'# 把握度 低\n':''}${r.text}\n`).join(''):'';
+  const parsed=parse(text+'\n# 回報\n'+shared,Math.max(0,+$('tol').value||0));const {vill:manual,players,errs,heroDefs,roster}=parsed;
+  // 同一波被不同盟友回報才合併；同一人回報的同秒多波是真的多波
+  const dk={};parsed.waves.forEach(w=>{const k=[w.tc?w.tc.k:w.tName,w.atk,w.oName,w.type,Math.round(w.arr/1e3)].join('~');((dk[k]=dk[k]||{})[w.by||'']=dk[k][w.by||'']||[]).push(w)});
+  const waves=[];Object.values(dk).forEach(g=>{const lists=Object.values(g);const keep=lists.reduce((a,b)=>b.length>a.length?b:a);
+    const seens=lists.flat().map(w=>w.seen).filter(x=>x!=null);const tols=lists.flat().map(w=>w.tol);
+    keep.forEach(w=>{if(seens.length)w.seen=Math.max(...seens);w.tol=Math.min(...tols);waves.push(w)})});
+  waves.sort((a,b)=>a.line-b.line);
+  const errsOwn=errs.filter(n=>n<=text.split('\n').length);
+  const vill={};for(const k in SCOUT)vill[k]={...SCOUT[k]};for(const k in manual){const sv=vill[k];vill[k]=sv?{...sv,...Object.fromEntries(Object.entries(manual[k]).filter(([kk,v])=>v!=null&&v!==''&&!(v===false&&sv[kk]))),note:[manual[k].note,sv.note].filter(Boolean).join('；')}:manual[k]}const {tg,og,missing,heroes}=analyze(waves,vill,players,cfg,heroDefs,roster);W=waves;TG=tg;MISS=missing;
+  $('tpl').hidden=!missing.size;$('tpl').textContent=`補上 ${missing.size} 個缺座標的來源村範本`;
+  multiDay=new Set(waves.map(w=>dayOf(w.arr))).size>1;
+  $('msg').innerHTML=waves.length?`讀到 ${waves.length} 波。`+(REPORTS.length&&$('shuse').checked?`（含 ${REPORTS.length} 份盟友回報，重複的波次已合併）`:'')+(errsOwn.length?`<span class="err">第 ${errsOwn.slice(0,8).join('、')}${errsOwn.length>8?' 等':''} 行看不懂，已略過。</span>`:''):'<span class="err">還沒有讀到任何來襲，請檢查格式。</span>';
+  const n=v=>waves.filter(w=>w.verdict===v).length;
+  const sieges=waves.filter(w=>w.type==='siege').length;
+  const tscore=Object.entries(tg).map(([k,ws])=>({k,name:ws[0].tName,c:ws[0].tc,ws,best:Math.max(...ws.map(w=>w.score)),real:ws.filter(w=>w.verdict==='real').length})).sort((a,b)=>b.best-a.best||b.ws.length-a.ws.length);
+  const hot=tscore.filter(t=>t.real>0).map(t=>t.name);
+  $('finding').textContent=!waves.length?'來襲攻擊分析':hot.length?`${tscore.length} 個目標中，最可能被真打的是 ${hot.slice(0,3).join('、')}`:`${tscore.length} 個目標都還看不出明確主力`;
+  $('figs').innerHTML=[[waves.length,'總波數'],[new Set(waves.map(w=>w.atk)).size,'攻擊者'],[tscore.length,'被打的盟友村'],[sieges,'攻城波'],[n('real'),'可能真攻','r'],[n('watch'),'待觀察','g'],[n('fake'),'可能 fake']].map(([v,l,c])=>`<div class="${c||''}"><b>${v}</b><span>${l}</span></div>`).join('');
+  drawTL(tscore);renderDef(tscore);renderAll(waves);renderHero(heroes);renderAAR(waves,og);
+  // attackers
+  const ag={};waves.forEach(w=>{const a=ag[w.atk]=ag[w.atk]||{n:0,s:0,a:0,r:0,t:new Set(),v:new Set(),real:0};a.n++;a[w.type==='siege'?'s':w.type==='attack'?'a':'r']++;a.t.add(w.tKey);a.v.add(w.oKey);if(w.verdict==='real')a.real++});
+  const al=Object.entries(ag).sort((a,b)=>b[1].n-a[1].n||b[1].s-a[1].s);const mx=al.length?al[0][1].n:1;
+  $('atk').innerHTML=al.map(([k,a])=>`<div class="bar"><span class="nm" title="${esc(k)}">${esc(k)}</span><span class="track" style="width:${a.n/mx*100}%"><i style="flex:${a.s};background:var(--brick)"></i><i style="flex:${a.a};background:#7a4a24"></i><i style="flex:${a.r};background:var(--grey)"></i></span><span class="v">${a.n} 波・攻城 ${a.s}・${a.t.size} 目標・${a.v.size} 村・真 ${a.real}</span></div>`).join('')||'<p class="note">沒有資料</p>';
+  hist('h1',waves.map(w=>w.arr),'');hist('h2',waves.filter(w=>w.send!=null).map(w=>w.send),'s');
+  // villages
+  const vr=Object.values(og).map(ws=>{const w0=ws[0];const v=w0.v;const um=ws.map(w=>w.fast).filter(x=>x!=null&&x>0);return {w0,v,ws,t:new Set(ws.map(w=>w.tKey)).size,um:um.length?Math.min(...um):null,real:ws.filter(w=>w.verdict==='real').length,dist:ws.map(w=>w.dist).filter(x=>x!=null)}}).sort((a,b)=>b.ws.length-a.ws.length);
+  $('vt').innerHTML='<thead><tr><th>來源村</th><th>攻擊者</th><th>座標</th><th>人口</th><th>備註／偵察</th><th>波數</th><th>目標數</th><th>距離</th><th>推定競技場</th><th>最快可能兵速</th><th>可能真攻</th></tr></thead><tbody>'+vr.map(r=>`<tr><td><b>${esc(r.w0.oName)}</b></td><td>${esc(r.w0.atk)}</td><td class="t">${r.w0.oc?esc('('+r.w0.oc.k+')'):'—'}</td><td class="n">${r.v?.pop??'—'}</td><td>${esc(r.v?.note||'')}</td><td class="n">${r.ws.length}</td><td class="n">${r.t}</td><td class="n">${r.dist.length?Math.min(...r.dist).toFixed(1)+(r.dist.length>1&&Math.max(...r.dist)-Math.min(...r.dist)>.05?'–'+Math.max(...r.dist).toFixed(1):''):'—'}</td><td>${r.w0.v&&r.w0.v.ts!=null?r.w0.v.ts+' 級（已知）':(()=>{const per=r.ws.filter(x=>x.tsInfer&&!x.lowConf).map(x=>x.tsInfer.length>3?Math.min(...x.tsInfer)+'–'+Math.max(...x.tsInfer):x.tsInfer.join('/'));return per.length?[...new Set(per)].join('；')+' 級':'—'})()}</td><td class="n">${r.um!=null?r.um:'—'}</td><td class="n">${r.real}</td></tr>`).join('')+'</tbody>';
+  // waves
+  const ws=[...waves].sort((a,b)=>a.tKey.localeCompare(b.tKey)||a.arr-b.arr);
+  $('wt').innerHTML='<thead><tr><th>#</th><th>目標</th><th>攻擊者・來源</th><th>類型</th><th>抵達</th><th>距離</th><th>顯示路程</th><th>最慢兵種</th><th>對得上的組合</th><th>推估發兵</th><th>分數</th><th>把握度</th><th>判定與理由</th></tr></thead><tbody>'+ws.map(w=>`<tr><td class="n">${w.id}</td><td><b>${esc(w.tName)}</b></td><td>${esc(w.atk)}・${esc(w.oName)}</td><td>${TLABEL[w.type]}</td><td class="t">${fmt(w.arr)}</td><td class="n">${w.dist!=null?w.dist.toFixed(1):'—'}</td><td class="t">${w.T!=null?fmtH(w.T):'—'}</td><td><b>${slowTxt(w.slowT)}</b>${w.slowT&&w.slowT.set.length<4?'<br><span class="neg">'+w.slowT.src+'</span>':''}</td><td>${w.matches.length?(w.matches.slice().sort((a,b)=>a.diff-b.diff).slice(0,4).map(comboTxt).map(esc).join('<br>')+(w.matches.length>4?`<br><span class="neg">等 ${w.matches.length} 組</span>`:'')):w.fast?'最快 '+w.fast+'（'+FASTN(w.fast)+'）':w.fast===0?'數字有誤':'—'}</td><td class="t">${w.send==null?'—':w.sendHi-w.sendLo>1e3?fmt(w.sendLo)+'<br>～'+fmt(w.sendHi):fmt(w.send)+(w.assumed?' *':'')}</td><td class="n">${w.score}</td><td>${w.conf||'—'}</td><td><span class="pill p-${w.verdict}">${VLABEL[w.verdict]}</span><ul>${w.reasons.map(([d,t])=>`<li class="${d>0?'pos':d<0?'neg':''}">${d>0?'+'+d:d<0?d:'・'} ${esc(t)}</li>`).join('')}</ul></td></tr>`).join('')+'</tbody>';
+}
+
+function hist(id,arr,cls){
+  const el=$(id),ex=$(id+'x');if(!arr.length){el.innerHTML='';ex.innerHTML='<span>沒有資料</span>';return}
+  const lo=Math.min(...arr),hi=Math.max(...arr),span=hi-lo;
+  const steps=[1e3,5e3,1e4,3e4,6e4,3e5,6e5,18e5,36e5,108e5,216e5,864e5];const step=steps.find(s=>span/s<=40)||864e5;
+  const s0=Math.floor(lo/step)*step,nb=Math.floor((hi-s0)/step)+1,c=Array(nb).fill(0);arr.forEach(a=>c[Math.floor((a-s0)/step)]++);const m=Math.max(...c);
+  el.innerHTML=c.map((v,i)=>`<div class="${cls}" style="height:${v/m*100}%" title="${fmt(s0+i*step)}：${v} 波"></div>`).join('');
+  const lab=step<6e4?'每 '+step/1e3+' 秒':step<36e5?'每 '+step/6e4+' 分':'每 '+step/36e5+' 小時';
+  ex.innerHTML=`<span>${fmt(s0)}</span><span>${lab}一格，最高 ${m} 波</span><span>${fmt(s0+(nb-1)*step)}</span>`;
+}
+
+const tlsvg=$('tl');let lastT=[];
+function drawTL(ts){lastT=ts||lastT;const T=lastT;const box=$('tlbox');const rowH=40,top=10,bottom=30;box.style.minHeight=Math.max(160,top+bottom+T.length*rowH)+'px';
+  const Wd=tlsvg.clientWidth,H=tlsvg.clientHeight;if(!Wd)return;
+  if(!T.length){tlsvg.innerHTML=`<text x="${Wd/2}" y="${H/2}" text-anchor="middle">貼上資料後按「分析」</text>`;return}
+  const all=T.flatMap(t=>t.ws.map(w=>w.arr));let lo=Math.min(...all),hi=Math.max(...all);if(hi-lo<4e3){lo-=2e3;hi+=2e3}const pad=(hi-lo)*.06;lo-=pad;hi+=pad;
+  const L=Math.min(150,Math.max(80,Wd*.22)),R=16,x=t=>L+(t-lo)/(hi-lo)*(Wd-L-R);
+  const nice=[1e3,2e3,5e3,1e4,3e4,6e4,12e4,3e5,6e5,18e5,36e5,108e5,216e5,864e5];const want=Wd<520?3:6;const st=nice.find(s=>(hi-lo)/s<=want)||864e5;
+  let g='';for(let t=Math.ceil(lo/st)*st;t<=hi;t+=st){const X=x(t);g+=`<line x1="${X}" x2="${X}" y1="${top}" y2="${H-bottom+4}" stroke="var(--line)"/><text x="${X}" y="${H-10}" text-anchor="middle" style="fill:var(--mute)">${fmt(t)}</text>`}
+  T.forEach((t,i)=>{const cy=top+i*rowH+rowH/2;const lbl=t.name+(t.c?` (${t.c.k})`:'');
+    g+=`<line x1="${L}" x2="${Wd-R}" y1="${cy}" y2="${cy}" stroke="var(--line)" stroke-dasharray="2 4"/><text x="${L-8}" y="${cy+4}" text-anchor="end" font-weight="700">${esc(lbl.length>14&&Wd<520?t.name:lbl)}</text>`;
+    const seen={};t.ws.slice().sort((a,b)=>a.arr-b.arr).forEach(w=>{const X=x(w.arr);const b=Math.round(X/7);const k=seen[b]=(seen[b]||0)+1;const dy=(k%2?1:-1)*Math.floor(k/2)*7;const Y=cy+dy;const c=COL[w.verdict];
+      const tip=`<title>#${w.id} ${esc(w.atk)}・${esc(w.oName)} ${TLABEL[w.type]} ${fmt(w.arr)}｜最慢 ${slowTxt(w.slowT)}｜${w.score} 分 ${VLABEL[w.verdict]}</title>`;
+      g+=w.type==='siege'?`<rect x="${X-7}" y="${Y-7}" width="14" height="14" rx="2" fill="${c}" stroke="var(--panel)" stroke-width="1.5">${tip}</rect>`:w.type==='attack'?`<circle cx="${X}" cy="${Y}" r="6.5" fill="${c}" stroke="var(--panel)" stroke-width="1.5">${tip}</circle>`:`<path d="M${X} ${Y-7}L${X+7} ${Y}L${X} ${Y+7}L${X-7} ${Y}Z" fill="${c}" stroke="var(--panel)" stroke-width="1.5">${tip}</path>`});
+  });tlsvg.innerHTML=g}
+const ro=new ResizeObserver(()=>drawTL());ro.observe(tlsvg);
+
+const hms=ms=>{if(ms==null||!isFinite(ms))return '—';const t=Math.round(ms/1e3);return Math.floor(t/3600)+':'+String(Math.floor(t%3600/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
+let ALLROWS=[];
+function renderAAR(waves,og){
+  const ws=waves.filter(w=>w.type!=='spy');if(!ws.length){$('aar').textContent='還沒有資料。';return}
+  const tzs=`GMT${TZOUT>=0?'+':''}${TZOUT}`;const d0=new Date(Math.min(...ws.map(w=>w.arr))+TZOUT*36e5);
+  const best=w=>w.matches.length?w.matches.reduce((x,y)=>Math.abs(y.diff)<Math.abs(x.diff)?y:x):null;
+  const real=ws.filter(w=>w.verdict==='real').sort((a,b)=>b.score-a.score),watch=ws.filter(w=>w.verdict==='watch'),fake=ws.filter(w=>w.verdict==='fake');
+  const L=[];const P=t=>L.push(t);
+  P('敵方攻勢研判摘要（AAR）');P(`${d0.getUTCFullYear()}-${String(d0.getUTCMonth()+1).padStart(2,'0')}-${String(d0.getUTCDate()).padStart(2,'0')}　時間皆為 ${tzs}`);P('');
+  P('■ 結論摘要');
+  P(`本次共 ${ws.length} 波，打 ${new Set(ws.map(w=>w.tKey)).size} 個目標，來自 ${new Set(ws.map(w=>w.atk)).size} 名攻擊者、${new Set(ws.map(w=>w.oKey)).size} 個發兵村。`);
+  if(real.length){P(`能指認的真攻 ${real.length} 路：`);real.forEach(w=>{const b=best(w);const why=w.reasons.filter(r=>r[0]>0||/英雄|跳出/.test(r[1])).slice(0,3).map(r=>r[1]).join('；');P(`• ${w.oName} → ${w.tName}（${TLABEL[w.type]}，${fmt(w.arr)} 抵達）：最慢 ${slowTxt(w.slowT)}${b?'，'+comboTxt(b):''}，把握度${w.conf}。依據：${why}`)})}
+  else P('目前沒有能明確指認的真攻。');
+  if(watch.length)P(`待觀察 ${watch.length} 路：${watch.map(w=>w.oName+'→'+w.tName).join('、')}。`);
+  const noB=fake.filter(w=>w.matches.length&&w.matches.every(m=>m.b===0)).length;
+  P(`其餘 ${fake.length} 路符合佯攻特徵${fake.length?`，其中 ${noB} 路只有「無鞋」對得上`:''}。`);P('');
+  P('■ 敵方村落與英雄');
+  Object.values(og).forEach(g=>{const w0=g[0];const tsAll=[...new Set(g.flatMap(w=>w.lowConf?[]:(w.tsInfer||[])))].sort((a,b)=>a-b);
+    const boot=g.some(w=>w.heroChosen&&hasHero(w));
+    P(`• ${w0.oName}${w0.oc?' ('+w0.oc.k+')':''}｜${w0.atk}｜${w0.heroName?w0.heroName+' 鞋 '+w0.heroBoots+'%':'英雄鞋子未知'}｜${g.length} 波打 ${new Set(g.map(w=>w.tKey)).size} 個目標｜競技場 ${tsAll.length?(tsAll.length>4?tsAll[0]+'–'+tsAll[tsAll.length-1]:tsAll.join('/'))+' 級':'未知'}｜${boot?'本次英雄在這村的波次':'本次未見英雄'}`)});
+  P('');P('■ 敵人發兵習慣（自動歸納）');
+  P(`1. 佯攻佔 ${Math.round(fake.length/ws.length*100)}%，待觀察 ${Math.round(watch.length/ws.length*100)}%，真攻 ${Math.round(real.length/ws.length*100)}%。`);
+  const cnt={};ws.forEach(w=>{const k=slowTxt(w.slowT);cnt[k]=(cnt[k]||0)+1});P(`2. 最慢兵種分布：${Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+v).join('、')}。`);
+  const vTS=Object.values(og).map(g=>({n:g[0].oName,ts:[...new Set(g.flatMap(w=>w.lowConf?[]:(w.tsInfer||[])))]})).filter(x=>x.ts.length&&x.ts.length<=4);
+  const hi=vTS.filter(x=>Math.min(...x.ts)>=15).map(x=>x.n),lo=vTS.filter(x=>Math.max(...x.ts)<=1).map(x=>x.n);
+  P(`3. 競技場：${hi.length?'高等級（15 級以上）'+hi.join('、'):''}${hi.length&&lo.length?'；':''}${lo.length?'0–1 級 '+lo.join('、'):''}${!hi.length&&!lo.length?'資料不足以歸納':''}。`);
+  const sends=ws.filter(w=>w.conf!=='低'&&w.sendLo!=null&&w.sendHi!=null&&w.sendHi-w.sendLo<=12e5);
+  if(sends.length){const a=Math.min(...sends.map(w=>w.sendLo)),b=Math.max(...sends.map(w=>w.sendHi));P(`4. 推估敵方發兵時段：約 ${fmt(a)}–${fmt(b)}（依 ${sends.length} 波推算）。`)}else P('4. 推估敵方發兵時段：資料不足（需要發現延遲小的波次）。');
+  const arrs=ws.map(w=>w.arr);const dt=Object.values(TG).map(g=>({n:g[0].tName,d:g[0].tDen||0})).sort((a,b)=>b.d-a.d)[0];
+  P(`5. 抵達時段：${fmt(Math.min(...arrs))}–${fmt(Math.max(...arrs))}；最密集的是 ${dt.n}（1 分鐘內 ${dt.d} 波）。`);
+  const hs=ws.filter(w=>w.heroChosen);if(hs.length)P(`6. 英雄位置：${hs.map(w=>`${w.heroName} 在 ${w.oName}→${w.tName}${w.heroRivals?'（另有 '+w.heroRivals+' 波也像，取證據最強者）':''}`).join('；')}。`);
+  P('');P('■ 逐路研判（顯示＝讀到的剩餘路程，理論＝最吻合組合的完整行軍時間）');
+  [...ws].sort((a,b)=>a.tKey.localeCompare(b.tKey)||a.arr-b.arr).forEach(w=>{const b=best(w);P(`• ${w.tName}｜${w.atk}・${w.oName}｜${TLABEL[w.type]}｜顯示 ${w.T!=null?hms(w.T*36e5):'—'}｜理論 ${b?hms(w.arr-b.send)+'（'+comboTxt(b)+'）':'—'}｜${VLABEL[w.verdict]}｜把握度${w.conf}`)});
+  $('aar').textContent=L.join('\n');
+}
+const hasHero=w=>(w.has&&w.has.hero)||w.heroMark||(w.heroSus&&!w.heroSus.alt)||(w.matches.length&&w.matches.every(m=>m.b>0));
+function renderHero(hs){
+  const uniq=[...new Map(hs.map(f=>[f.w.id+'-'+f.s,f])).values()].sort((a,b)=>a.w.arr-b.w.arr);
+  $('hcnt').textContent=uniq.length?`找到 ${new Set(uniq.map(f=>f.w.id)).size} 波疑似帶英雄`:'目前沒有發現：需要同一村至少 2 波、有座標、距離超過 20 格，且發現延遲夠小才分得出來。';
+  $('ht').innerHTML=uniq.length?'<thead><tr><th>目標</th><th>攻擊者・來源</th><th>抵達</th><th>假設兵種</th><th>同村基準倍率</th><th>推定競技場</th><th>這波多出的加速</th><th>備註</th></tr></thead><tbody>'+uniq.map(f=>`<tr><td><b>${esc(f.w.tName)}</b></td><td>${esc(f.w.atk)}・${esc(f.w.oName)}</td><td class="t">${fmt(f.w.arr)}</td><td>${f.s===3?'投石車':'衝車'}</td><td class="t">${f.base[0].toFixed(2)}–${f.base[1].toFixed(2)}（${f.n} 波）</td><td class="t">${f.ts[0]===f.ts[1]?f.ts[0]:f.ts[0]+'–'+f.ts[1]} 級</td><td class="t">鞋 ${Math.round(f.boot[0]*100)}–${Math.round(f.boot[1]*100)}%</td><td>${f.alt?'也可能這波是衝車、其他是投石車':''}${f.fits?'和已知鞋子吻合':''}</td></tr>`).join('')+'</tbody>':'';
+}
+function renderAll(waves){
+  const ws=[...waves].sort((a,b)=>a.arr-b.arr);
+  ALLROWS=ws.map(w=>{const send=w.send;const range=w.sendHi-w.sendLo>1e3;return [fmt(w.arr),send==null?'—':(range?fmt(w.sendLo)+'～'+fmt(w.sendHi):fmt(send))+(w.assumed?' *':''),send==null?(w.T!=null?'≥ '+hms(w.T*36e5):'—'):range?hms(w.arr-w.sendHi)+'～'+hms(w.arr-w.sendLo):hms(w.arr-send),w.tName,w.atk+'・'+w.oName,TLABEL[w.type],slowTxt(w.slowT),VLABEL[w.verdict],w.conf||'—',[w.by,w.has&&w.has.hero||w.heroMark?'英雄':w.heroSus?'疑似英雄':'',w.live?'跳出':'',w.has&&(w.has.cat||w.has.ram)?'攻城器':''].filter(Boolean).join('・')]});
+  $('allcnt').textContent=`共 ${ws.length} 波，依抵達時間排序`;
+  $('at').innerHTML='<thead><tr><th>到達時間</th><th>出兵時間</th><th>行軍時間</th><th>目標</th><th>攻擊者・來源</th><th>類型</th><th>最慢兵種</th><th>判定</th><th>把握度</th><th>額外說明</th></tr></thead><tbody>'+ws.map((w,i)=>{const r=ALLROWS[i];return `<tr><td class="t">${esc(r[0])}</td><td class="t">${esc(r[1])}</td><td class="t">${esc(r[2])}</td><td>${esc(r[3])}</td><td>${esc(r[4])}</td><td>${esc(r[5])}</td><td><b>${esc(r[6])}</b></td><td><span class="pill p-${w.verdict}">${esc(r[7])}</span></td><td>${esc(r[8])}</td><td>${esc(r[9])}</td></tr>`}).join('')+'</tbody>';
+}
+let lastTS=[];
+function advice(t){const real=t.ws.filter(w=>w.verdict==='real'),watch=t.ws.filter(w=>w.verdict==='watch');
+  if(real.length){const f=Math.min(...real.map(w=>w.arr));return {lv:'real',first:f,txt:`${fmt(f)} 前補防`,who:[...new Set(real.map(w=>w.atk+'/'+w.oName))]}}
+  if(watch.length){const f=Math.min(...watch.map(w=>w.arr));return {lv:'watch',first:f,txt:'備援待命，盯緊新波次',who:[...new Set(watch.map(w=>w.atk+'/'+w.oName))]}}
+  return {lv:'fake',first:Math.min(...t.ws.map(w=>w.arr)),txt:'可不補防，留意後續',who:[]}}
+function left(ms){const d=ms-Date.now();if(d<0)return '已到';const m=Math.round(d/6e4);return m<60?m+' 分':Math.floor(m/60)+' 時 '+m%60+' 分'}
+function renderDef(ts){lastTS=ts;const rows=ts.map(t=>({t,a:advice(t)})).sort((x,y)=>({real:0,watch:1,fake:2}[x.a.lv]-{real:0,watch:1,fake:2}[y.a.lv])||x.a.first-y.a.first);
+  $('dt').innerHTML='<thead><tr><th>目標</th><th>判定</th><th>波數</th><th>1 分鐘最密集</th><th>最早關鍵抵達</th><th>剩餘</th><th>建議</th><th>主力來源</th></tr></thead><tbody>'+rows.map(({t,a})=>`<tr><td><b>${esc(t.name)}</b>${t.c?' <span class="t">('+esc(t.c.k)+')</span>':''}</td><td><span class="pill p-${a.lv}">${VLABEL[a.lv]}</span></td><td class="n">${t.ws.length}</td><td class="n">${t.ws[0].tDen||0} 波${t.ws[0].denseT?' ⚑':''}</td><td class="t">${fmt(a.first)}</td><td class="t">${left(a.first)}</td><td>${a.txt}</td><td>${a.who.map(esc).join('、')||'—'}</td></tr>`).join('')+'</tbody>';
+  const nr=rows.filter(r=>r.a.lv==='real').length,nf=rows.filter(r=>r.a.lv==='fake').length;
+  $('dnote').textContent=rows.length?`${nr} 個目標需要補防，${nf} 個目標看起來只有 fake。防守兵力優先給最早抵達的真攻目標；剩餘時間以你的電腦時鐘計算。`:'';}
+setInterval(()=>{if(lastTS.length)renderDef(lastTS)},6e4);
+function summary(){
+  if(!W.length)return '';const lines=['【來襲分析】'];
+  Object.values(TG).map(ws=>({ws,best:Math.max(...ws.map(w=>w.score))})).sort((a,b)=>b.best-a.best).forEach(({ws})=>{
+    const w0=ws[0];const real=ws.filter(w=>w.verdict==='real'),watch=ws.filter(w=>w.verdict==='watch');
+    lines.push(`${w0.tName}${w0.tc?' ('+w0.tc.k+')':''}：${ws.length} 波，`+(real.length?`可能真攻 ${real.length} 波（${[...new Set(real.map(w=>w.atk+'/'+w.oName))].join('、')}，${fmt(Math.min(...real.map(w=>w.arr)))} 起）`:watch.length?`待觀察 ${watch.length} 波`:'看起來都是 fake'));
+  });
+  lines.push('','【防守建議】');lastTS.map(t=>({t,a:advice(t)})).filter(x=>x.a.lv!=='fake').sort((x,y)=>x.a.first-y.a.first).forEach(({t,a})=>lines.push(`${t.name}：${a.txt}（${a.who.join('、')}）`));
+  return lines.join('\n');
+}
+
+$('go').onclick=run;
+$('aarcopy').onclick=async()=>{try{await navigator.clipboard.writeText($('aar').textContent);$('aarmsg').textContent='已複製'}catch(e){$('aarmsg').textContent='瀏覽器不讓複製，請手動選取'}};
+$('copyall').onclick=async()=>{const t=['到達時間\t出兵時間\t行軍時間\t目標\t攻擊者・來源\t類型\t最慢兵種\t判定\t把握度\t額外說明',...ALLROWS.map(r=>r.join('\t'))].join('\n');try{await navigator.clipboard.writeText(t);$('allcnt').textContent='已複製，可直接貼到試算表'}catch(e){$('allcnt').textContent='瀏覽器不讓複製'}};
+$('sample').onclick=()=>{$('src').value=SAMPLE;Object.entries(DEF).forEach(([k,v])=>$(k).value=v);$('tzin').value=8;$('base').value='2026-12-08';run()};
+$('tpl').onclick=()=>{const src=$('src');const add=[...MISS].map(([n,a])=>`${n} (?|?), , // ${a}`).join('\n');src.value=src.value.replace(/\s*$/,'')+(/#\s*村莊情報/.test(src.value)?'\n':'\n\n# 村莊情報\n')+add+'\n';src.focus();$('msg').textContent='已在最後加上範本，把 ?|? 改成座標後再按分析。'};
+FIELDS.forEach(id=>$(id).addEventListener('change',run));
+$('clear').onclick=()=>{$('src').value='';run()};
+$('copy').onclick=async()=>{const t=summary();if(!t){$('msg').textContent='先按分析';return}try{await navigator.clipboard.writeText(t);$('msg').textContent='已複製，可直接貼到盟頻。'}catch(e){$('msg').innerHTML='瀏覽器不讓複製，請手動選取：<br><textarea style="min-height:120px">'+esc(t)+'</textarea>'}};
+$('ref').innerHTML='<thead><tr><th>種族</th><th>兵種（格／時，1 倍速）</th></tr></thead><tbody>'+UNITS.map(([t,...u])=>`<tr><td>${t}</td><td>${u.map(([n,s])=>`${n} ${s}`).join('、')}</td></tr>`).join('')+'</tbody>';
+
+const tzo=[];for(let z=-12;z<=14;z++)tzo.push(`<option value="${z}">GMT${z>=0?'+':''}${z}${z===1?'（遊戲時間）':z===8?'（台灣）':''}</option>`);$('tzin').innerHTML=$('tzout').innerHTML=tzo.join('');
+const DEF={tzin:1,tzout:8,mult:2,tol:30,maxts:20,bootl:'25,50,75,100',th:20,w1:'',w2:''};Object.entries(DEF).forEach(([k,v])=>$(k).value=v);
+let SCOUT={};const SKEY='atk-scout-v1';
+function scoutFromRows(rows){
+  const h=(rows[0]||[]).map(x=>String(x).trim().toLowerCase());const ix=n=>h.findIndex(x=>x===n);
+  const I={c:ix('coordinate'),k:ix('kingdom'),t:ix('tribe'),p:ix('player'),v:ix('village'),pop:ix('population'),army:ix('army'),cr:ix('cranny'),d:ix('scout date'),n:ix('raw note')};
+  if(I.c<0)throw new Error('找不到 Coordinate 欄，請確認範圍包含標題列');
+  const out={};rows.slice(1).forEach(r=>{const g=i=>i>=0&&r[i]!=null?String(r[i]).trim():'';const c=coord(g(I.c));if(!c)return;
+    const pop=parseInt(g(I.pop).replace(/,/g,''));const a=g(I.army).toLowerCase();
+    const extra=[g(I.k)&&'王國 '+g(I.k),g(I.t),g(I.d)&&'偵察 '+g(I.d),a&&'兵 '+g(I.army),g(I.cr)&&g(I.cr)!=='0'&&'山洞 '+g(I.cr),g(I.n)].filter(Boolean).join(' ');
+    const v={c,name:g(I.v),player:g(I.p),pop:isNaN(pop)?null:pop,note:extra,ts:null,city:false,hammer:false,fake:false,wiped:false,army:a==='yes'?true:a==='no'?false:null,sdate:g(I.d),src:'sheet'};
+    out[c.k]=v});
+  return out;
+}
+function gsStatus(t,err){const el=$('gsmsg');el.textContent=t;el.className='note'+(err?' err':'')}
+try{const c=JSON.parse(localStorage.getItem(SKEY)||'null');if(c&&c.rows){SCOUT=scoutFromRows(c.rows);gsStatus(`已載入 ${Object.keys(SCOUT).length} 個偵察村莊（${new Date(c.at).toLocaleString()} 從試算表讀取）。`)}}catch(e){}
+$('gsload').onclick=async()=>{
+  const raw=$('gsid').value.trim();const id=(raw.match(/\/d\/([\w-]+)/)||[,raw])[1];const range=$('gsrange').value.trim()||'ScoutResult!A1:P1000';
+  if(!id){gsStatus('請填試算表 ID',true);return}
+  const mcp=await window.claude?.use?.('mcp').catch(()=>null);
+  if(!mcp){gsStatus('這個檢視無法使用連接器。請在 claude.ai 開啟這個頁面。',true);return}
+  gsStatus('讀取中…');$('gsload').disabled=true;
+  try{
+    const res=await mcp.callTool('Google Sheets','get_values',{spreadsheetId:id,range});
+    const p=res.payload;const rows=p&&Array.isArray(p.values)?p.values:null;
+    if(!rows){gsStatus('試算表回傳的格式看不懂，沒有 values。',true);return}
+    SCOUT=scoutFromRows(rows);try{localStorage.setItem(SKEY,JSON.stringify({rows,at:Date.now()}))}catch(e){}
+    gsStatus(`已載入 ${Object.keys(SCOUT).length} 個偵察村莊。`);run();
+  }catch(e){
+    const c=e&&e.code;
+    const msg={server_not_connected:'還沒連接 Google Sheets：到 claude.ai 設定 → 連接器加入後再試。',needs_reauth:'Google Sheets 登入過期：到 claude.ai 設定 → 連接器重新連線。',approval_required:'需要你允許這個頁面使用 Google Sheets，請再按一次並選允許。',not_in_manifest:'這個頁面沒有被允許使用 Google Sheets，可在連接器權限裡打開。',blocked_by_policy:'你的帳號目前不能從頁面使用 Google Sheets。',selection_required:'你有多個 Google Sheets 連接器，請先在提示裡選一個。',server_unavailable:'Google Sheets 暫時連不上，稍後再試。',response_too_large:'資料太大，請把範圍縮小（例如只讀到第 500 列）。',held_export:e&&e.message||'這個檢視不能使用連接器。'}[c];
+    gsStatus(msg||(c==='tool_error'?'試算表回報錯誤：'+(e.message||'')+'（檢查 ID 和分頁名稱）':e&&e.message?String(e.message):'讀取失敗'),true);
+  }finally{$('gsload').disabled=false}
+};
+let REPORTS=[],DB=null,UID=null,OWNER=false;
+const shmsg=(t,err)=>{const el=$('shmsg');el.textContent=t;el.className='note'+(err?' err':'')};
+function renderReports(){
+  $('shlist').innerHTML=REPORTS.length?REPORTS.map(r=>`<div class="rep"><b>${esc(r.by||'未具名')}</b><span>${esc(r.tname||'')}</span><span class="t">${new Date(r.at).toLocaleString()}</span>${r.low?'<span class="pill p-watch">低把握</span>':''}<span>${(String(r.text).match(/\b(?:in|剩餘)\s*\d+:\d\d:\d\d/gi)||[]).length||String(r.text).split('\n').filter(l=>l.split(/,|\t/).length>=7).length} 波</span>${(r.uid&&r.uid===UID)||OWNER?`<button class="btn x" data-del="${esc(r.id)}">刪除</button>`:''}</div>`).join(''):'<p class="note">還沒有盟友回報。</p>';
+}
+$('shlist').addEventListener('click',async e=>{const id=e.target?.dataset?.del;if(!id||!DB)return;e.target.disabled=true;try{await DB.collection('reports').doc(id).delete()}catch(err){shmsg('刪除失敗：'+(err.code||''),true);e.target.disabled=false}});
+$('shuse').addEventListener('change',run);
+$('shsend').onclick=async()=>{
+  if(!DB)return;let text=$('src').value.trim();if(!text){shmsg('文字框是空的',true);return}
+  const by=$('me').value.trim();if(!by){shmsg('請先填你的名字',true);$('me').focus();return}
+  const tn=$('tname').value.trim(),tc=coord($('tcoord').value);
+  if(!/^#\s*(目標|target)/im.test(text)&&!text.split('\n').some(l=>l.split(/,|\t/).length>=7)){if(!tn&&!tc){shmsg('請填被打的村和座標（或在文字最前面寫 # 目標 名字 (x|y)）',true);return}text=`# 目標 ${tn}${tc?' ('+tc.k+')':''}\n`+text}
+  if(new Blob([text]).size>200000){shmsg('內容太大，請分幾次送',true);return}
+  $('shsend').disabled=true;
+  try{await DB.collection('reports').add({by,tname:tn||(text.match(/#\s*目標\s*([^\n(]*)/)||[,''])[1].trim(),text,tz:+$('tzin').value,base:$('base').value||today(),tol:+$('tol').value||30,low:$('shlow').checked,at:Date.now(),uid:UID||''});
+    $('src').value='';$('tname').value='';$('tcoord').value='';shmsg('已送出，盟友那邊會自動更新。文字框已清空，你的資料現在列在下方的回報清單裡。');run()}
+  catch(err){shmsg(err.code==='invalid_argument'?'你目前只有檢視權限，請擁有者用 Email 邀請你當編輯者。':err.code==='quota_exceeded'?'共用資料已滿，請刪掉舊回報。':'送出失敗：'+(err.code||''),true)}
+  finally{$('shsend').disabled=false}
+};
+$('shscout').onclick=async()=>{if(!DB)return;let rows=null;try{rows=JSON.parse(localStorage.getItem(SKEY)||'null')?.rows}catch(e){}
+  if(!rows){shmsg('請先從試算表載入偵察資料',true);return}
+  try{await DB.doc('intel/scout').set({rows,at:Date.now(),by:$('me').value.trim()});shmsg(`已分享 ${rows.length-1} 筆偵察資料給盟友。`)}catch(err){shmsg('分享失敗：'+(err.code||''),true)}};
+(async()=>{
+  const db=await window.claude?.use?.('db').catch(()=>null);
+  if(!db){shmsg('這個檢視無法使用共用資料（請登入 claude.ai 開啟）。仍可在本機分析。',true);return}
+  DB=db;const user=await window.claude.use('user').catch(()=>null);
+  try{UID=user?await user.id():null;OWNER=user?!!(await user.isOwner()):false}catch(e){}
+  const cw=user?await user.can('data.write').catch(()=>null):null;
+  $('shsend').disabled=cw===false;if(cw===false)$('shsend').title='你目前只有檢視權限';$('shscout').hidden=!OWNER;$('shscout').disabled=false;
+  let to=setTimeout(()=>shmsg('共用資料暫時連不上，稍後會自動更新。',true),1e4);
+  db.collection('reports').orderBy('at').onSnapshot(snap=>{if(!snap.metadata.fromCache){clearTimeout(to)}
+    REPORTS=snap.docs.map(d=>({id:d.id,...d.data()}));if(REPORTS.length&&$('src').value===SAMPLE)$('src').value='';renderReports();shmsg(`共 ${REPORTS.length} 份盟友回報，自動同步中。`+(cw===false?'你目前只有檢視權限，看得到但不能送出；請擁有者用 Email 邀請你當編輯者。':''));run()},
+    err=>{clearTimeout(to);shmsg(err.code==='revoked'?'共用資料連線中斷。':'讀取共用回報失敗：'+err.code,true)});
+  db.doc('intel/scout').onSnapshot(snap=>{if(!snap.exists)return;const d=snap.data();
+    let localAt=0;try{localAt=JSON.parse(localStorage.getItem(SKEY)||'null')?.at||0}catch(e){}
+    if(Array.isArray(d.rows)&&d.at>localAt){try{SCOUT=scoutFromRows(d.rows);gsStatus(`已載入盟友共用的 ${Object.keys(SCOUT).length} 個偵察村莊（${new Date(d.at).toLocaleString()}${d.by?'，'+d.by+' 分享':''}）。`);run()}catch(e){}}},()=>{});
+})();
+let st=null;try{st=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
+if(st&&st.text){$('src').value=st.text;FIELDS.forEach(id=>{if(st[id]!=null)$(id).value=st[id]});if(!$('base').value)$('base').value=today();run()}else $('sample').onclick();
+}
+</script>
+</body>
+</html>
