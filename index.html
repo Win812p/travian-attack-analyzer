@@ -66,7 +66,7 @@ th{font-weight:700;color:var(--mute);white-space:nowrap}
 td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .t{white-space:nowrap;font-variant-numeric:tabular-nums}
 .pill{display:inline-block;padding:1px 9px;border-radius:999px;font-weight:700;white-space:nowrap;font-size:13px}
-.p-real{background:var(--brick);color:#fff}.p-watch{background:var(--gold);color:#2a2418}.p-fake{background:var(--grey);color:#1b1a16}.p-spy{border:1px solid var(--line)}
+.p-real{background:var(--brick);color:#fff}.p-watch{background:var(--gold);color:#2a2418}.p-fake{background:var(--grey);color:#1b1a16}.p-spy{border:1px solid var(--line)}.p-sure{background:#5b5446;color:#fff}.p-natars{background:#7a5ca8;color:#fff}
 td ul{margin:0;padding-left:1.1em}td li{margin:1px 0}
 .pos{color:var(--brick)}.neg{color:var(--mute)}
 .err{color:var(--brick);font-weight:700}
@@ -191,7 +191,7 @@ Babyface 07 (-11|44), , // Babyface
     </details>
     <details>
       <summary>支援的格式</summary>
-      <p class="note"><b>A. 集結點格式</b>（一位盟友一段）：先寫 <code># 目標 名字 (x|y)</code>，下面直接貼集結點「來襲部隊」整段，像 <code>Attack by Kaiser from K03</code> 換行 <code>in 00:53:47 at 22:00:02</code>。複製時間會用 at 減 in 自動算出，日期取「複製當天日期」。展開後的兵種列（<code>? - - - - - ? - - - -</code>）會自動接到上一波（第 7 欄衝車、第 8 欄投石車、第 9 欄參議員／酋長、第 11 欄英雄）。<b>看得到兵種列就代表兵量少，一定是 fake。</b></p>
+      <p class="note"><b>A. 集結點格式</b>（一位盟友一段）：先寫 <code># 目標 名字 (x|y)</code>，下面直接貼集結點「來襲部隊」整段，像 <code>Attack by Kaiser from K03</code> 換行 <code>in 00:53:47 at 22:00:02</code>。複製時間會用 at 減 in 自動算出，日期取「複製當天日期」。展開後的兵種列（<code>? - - - - - ? - - - -</code>）會自動接到上一波（第 7 欄衝車、第 8 欄投石車、第 9 欄參議員／酋長、第 11 欄英雄）。<b>看得到兵種列就代表兵量少，直接判定 fake。</b></p>
       <p class="note"><b>B. 表格格式</b>（可從試算表直接貼，Tab 或逗號分隔）：<code>目標玩家, 目標座標, 攻擊者, 來源村, 來源座標, 類型, 抵達時間, 發現時間</code>。發現時間選填，但有了它才能推出部隊速度上限，是判斷最有力的一欄。</p>
       <p class="note"><b>C. 村莊情報</b>：<code># 村莊情報</code> 下每行 <code>村名 (x|y), 人口, 備註</code>。集結點沒有座標，靠村名對上這裡的座標。備註可寫：主村、城市、15 田、9 田、米綠（米越多越可能是主力村）、主攻（已知錘子村）、fake 或 佯攻（曾經發 fake）、埋光 11/26（兵被清過）、競技場 1 或 無競技場。</p>
       <p class="note"><b>D. 玩家設定</b>（選填）：<code># 玩家</code> 下每行 <code>玩家, 競技場等級, 鞋子%</code>，例如 <code>7先生, , 110</code>（競技場不知道就留空）。</p>
@@ -238,7 +238,7 @@ Babyface 07 (-11|44), , // Babyface
   <div class="panel">
     <h2>逐波判定</h2>
     <div class="scroll"><table class="stack" id="wt"></table></div>
-    <p class="note">分數 70 以上判為可能真攻，45 到 69 待觀察，45 以下可能 fake。這是機率判斷，不是保證：聰明的對手會用 1 台投石車發 fake，讓速度看起來一樣。</p>
+    <p class="note">分數 70 以上判為可能真攻，45 到 69 待觀察，45 以下可能 fake。集結點看得到兵種列的直接判定「fake」，攻擊者是 Natars 的歸類為「Natars」。這是機率判斷，不是保證：聰明的對手會用 1 台投石車發 fake，讓速度看起來一樣。</p>
   </div>
 </section>
 
@@ -264,7 +264,8 @@ Babyface 07 (-11|44), , // Babyface
         <li>抓到英雄同行（表格類型欄寫「英雄」）直接判定真攻，分數至少 85（兵種列看得到英雄的仍算 fake，見下一條）。英雄偵測有兩種抓法：(1) 同村多波比對，找出加速倍率明顯比同村其他波高、多出的部分又在鞋子範圍內（最多 125%）的那一波，分數至少 80，若也可解釋成衝車混投石車則至少 70；(2) 單波以衝車速度算，需要的加速超過競技場上限（20 級 = 3.00 倍，有標競技場等級就用該等級）。攻城一定帶衝車，所以攻城波成立就判英雄同行（至少 80）；普攻波只加 15 分，因為也可能是沒帶車的快兵。競技場和鞋子的加成相乘，都只算 20 格以外的路程（官方說明）。</li>
         <li>最慢兵種分四類：投石車（3）、衝車（4，參議員／酋長同速）、步兵（5–7）、騎兵（9 以上）。優先看兵種列（第 1–3 欄當步兵、4–6 欄當騎兵），其次英雄偵測、組合比對、速度上限；對得上好幾類就全部列出。</li>
         <li>攻城 +15（有人用攻城發 fake）。</li>
-        <li>集結點看得到兵種組成（兵種列出現 <code>? - - -</code>）代表來襲兵量少到能被看見（依集結點等級，最多 86），一定是 fake，分數直接壓到 10 以下，優先於英雄規則。</li>
+        <li>集結點看得到兵種組成（兵種列出現 <code>? - - -</code>）代表來襲兵量少到能被看見（依集結點等級，最多 86），100% 是 fake，直接判定「fake」（不是「可能 fake」），優先於英雄規則。</li>
+        <li>攻擊者是 Natars（NPC 賴達族）的波次直接歸類為「Natars」，和偵察一樣不列入真假判斷、密集度和英雄偵測。</li>
         <li>同一村對同一目標 3 秒內連續抵達 3 波以上（清兵＋車隊）+20，2 波 +10。</li>
         <li>同一村同時打好幾個目標：它最多只有一支主力，波數最多那個目標 +5，其他 −15。</li>
         <li>單波、非攻城 −5。來源村人口 &lt; 300 −10，來源村類型依米量加分：15 田 +15、9 田 +10、主村 +10、城市 +5、有米綠 +5（合計最多 +25）；都沒標但人口 ≥ 1000 +5，標了主攻 +25，標了 fake −20，近期兵被清過 −15。目標是寶物村或奇觀 +5。</li>
@@ -458,14 +459,14 @@ function analyze(waves,vill,players,cfg,heroDefs=[],roster={}){
   const heroes=[];const BMAX=1.25;
   const Frange=(w,s)=>{if(w.dist==null||w.T==null||w.T<=0||w.dist<=TH)return null;const v=s*mult;const need=t=>{const rest=t/w.sm-TH/v;return rest<=0?Infinity:(w.dist-TH)/(v*rest)};
     const hi=need(w.T),lo=need(w.T+w.tol/60);if(!isFinite(hi)||hi<1-1e-3)return null;return [Math.max(1,lo),hi]};
-  for(const k in og){const ws=og[k].filter(w=>w.type!=='spy'&&!w.lowConf);if(ws.length<2)continue;
+  for(const k in og){const ws=og[k].filter(w=>!SKIP(w)&&!w.lowConf);if(ws.length<2)continue;
     const vsp=ws[0].v&&ws[0].v.speed;
     for(const s of vsp?[...new Set([3,4,vsp])]:[3,4]){
       const rs=ws.map(w=>({w,r:Frange(w,s)})).filter(x=>x.r);if(rs.length<2)continue;
       rs.sort((a,b)=>a.r[1]-b.r[1]);const base=rs[0].r;let bLo=base[0],bHi=base[1];const grp=[rs[0]];
       for(const x of rs.slice(1)){if(x.r[0]<=bHi*1.02){grp.push(x);bLo=Math.max(bLo,x.r[0]);bHi=Math.min(bHi,x.r[1])}}
       if(bLo>bHi)continue;
-      rs.filter(x=>!grp.includes(x)&&x.r[0]>bHi*1.02).forEach(x=>{
+      rs.filter(x=>!grp.includes(x)&&x.r[0]>bHi*1.02&&!x.w.has).forEach(x=>{
         const bootLo=x.r[0]/bHi-1,bootHi=x.r[1]/bLo-1;if(bootLo>BMAX+.05)return; // 超過鞋子上限，不是英雄能解釋的
         // 另一種解釋：這波其實是衝車、其他是投石車
         let alt=false;if(s===3){const r4=Frange(x.w,4);if(r4&&r4[0]<=bHi*1.02&&r4[1]>=bLo*.98)alt=true}
@@ -476,7 +477,7 @@ function analyze(waves,vill,players,cfg,heroDefs=[],roster={}){
     }
   }
   // 方法二：用衝車速度算，需要的加速倍率明顯超過競技場上限（20 級 = 3.00 倍），多出來的只能是英雄鞋
-  waves.forEach(w=>{if(w.type==='spy'||w.lowConf||w.has)return;const r=Frange(w,4);if(!r)return;
+  waves.forEach(w=>{if(SKIP(w)||w.lowConf||w.has)return;const r=Frange(w,4);if(!r)return;
     const tsTop=w.v&&w.v.ts!=null?w.v.ts:maxTS;const cap=1+tsTop/10;if(r[0]<=cap*1.03)return;
     const boot=[r[0]/cap-1,r[1]/cap-1];if(boot[0]>BMAX+.05){w.tooFast=true;return}
     const pb=w.heroBoots;const fits=pb!=null?(pb/100>=boot[0]-.05&&pb/100<=boot[1]+.05):null;if(fits===false)return;
@@ -494,14 +495,14 @@ function analyze(waves,vill,players,cfg,heroDefs=[],roster={}){
   }
   const tg=by(waves,w=>w.tKey);
   // 密集度：同一目標 1 分鐘內抵達的波數，和其他友軍村比較
-  const DEN={};for(const k in tg){const a=tg[k].filter(w=>w.type!=='spy').map(w=>w.arr).sort((x,y)=>x-y);
+  const DEN={};for(const k in tg){const a=tg[k].filter(w=>!SKIP(w)).map(w=>w.arr).sort((x,y)=>x-y);
     tg[k].forEach(w=>{w.dens=Math.max(0,...a.filter(s=>s<=w.arr&&w.arr-s<=6e4).map(s=>a.filter(b=>b>=s&&b-s<=6e4).length))});DEN[k]=Math.max(0,...tg[k].map(w=>w.dens))}
   for(const k in tg){const others=Object.keys(DEN).filter(x=>x!==k&&tg[x].length>=2).map(x=>DEN[x]).sort((a,b)=>a-b);
     const med=others.length?others[Math.floor((others.length-1)/2)]:0;const d=DEN[k];
     tg[k].forEach(w=>{w.tDen=d;w.denseT=d>=3&&others.length>0&&d>=med+2;w.denMed=med})}
   waves.forEach(w=>{w.conv=new Set(tg[w.tKey].filter(x=>Math.abs(x.arr-w.arr)<=3e5).map(x=>x.atk)).size});
   for(const k in og){
-    const ws=og[k].filter(w=>w.type!=='spy');const per=by(ws,w=>w.tKey);const keys=Object.keys(per);
+    const ws=og[k].filter(w=>!SKIP(w));const per=by(ws,w=>w.tKey);const keys=Object.keys(per);
     const rank=t=>per[t].length*10+per[t].filter(w=>w.type==='siege').length*5;
     keys.sort((a,b)=>rank(b)-rank(a));const prim=keys.length>1&&rank(keys[0])===rank(keys[1])?null:keys[0];
     ws.forEach(w=>{w.oTargets=keys.length;w.primary=w.tKey===prim;
@@ -510,6 +511,7 @@ function analyze(waves,vill,players,cfg,heroDefs=[],roster={}){
   }
   waves.forEach(w=>{
     const r=[];let s=40;const add=(d,t)=>{s+=d;r.push([d,t])};
+    if(w.natars){w.score=0;w.verdict='natars';w.reasons=[[0,'NPC 賴達族（Natars）的攻擊，不列入真假判斷']];w.slowT=slowType(w);return}
     if(w.type==='spy'){w.score=10;w.verdict='spy';w.reasons=[[0,'偵察，不列入真假判斷']];return}
     if(w.type==='siege')add(15,'攻城模式（需 1000+ 兵和衝車，但也有人用攻城發 fake）');
     if(w.type==='raid')add(-10,'搶奪，通常不是主力');
@@ -554,19 +556,20 @@ function analyze(waves,vill,players,cfg,heroDefs=[],roster={}){
     w.score=Math.max(0,Math.min(100,s));if(hero){w.score=Math.max(w.score,85);r.unshift([0,'抓到英雄同行：直接判定真攻'])}
     else if(w.heroSus&&w.heroSus.m==='over'){const f=w.heroSus;w.score=Math.max(w.score,80);r.unshift([0,`攻城一定帶衝車：以衝車速度算要 ${f.F[0].toFixed(2)} 倍加速，超過競技場 ${f.ts[0]} 級上限 ${f.base[1].toFixed(2)} 倍，多出的鞋子 ${Math.round(f.boot[0]*100)}–${Math.round(f.boot[1]*100)}% 只能來自英雄：判定英雄同行`+(f.fits?'，和已知鞋子吻合':'')])}
     else if(w.heroSus){const f=w.heroSus;w.score=Math.max(w.score,f.alt?70:80);r.unshift([0,`同村其他 ${f.n} 波以${UNAME[f.s]||'速度 '+f.s}速度算加速倍率約 ${f.base[0].toFixed(2)}–${f.base[1].toFixed(2)}，這波多出鞋子 ${Math.round(f.boot[0]*100)}–${Math.round(f.boot[1]*100)}%：疑似英雄同行`+(f.alt?'（也可能這波是衝車、其他是投石車）':'')+(f.fits?'，和已知鞋子吻合':'')])}
-    if(h){w.score=Math.min(w.score,10);w.smallArmy=true;r.unshift([0,'集結點看得到兵種組成（兵種列有 ? 和 -）：來襲兵量少到能被看見（依集結點等級，最多 86），一定是 fake'+(h.hero?'。第 11 欄有英雄，可能是英雄帶少量兵':'')])}
-    w.verdict=w.score>=70?'real':w.score>=45?'watch':'fake';w.reasons=r;
+    if(h){w.score=0;w.smallArmy=true;r.unshift([0,'集結點看得到兵種組成（兵種列有 ? 和 -）：來襲兵量少到能被看見（依集結點等級，最多 86），100% 是 fake'+(h.hero?'。第 11 欄有英雄，可能是英雄帶少量兵':'')])}
+    w.verdict=w.smallArmy?'sure':w.score>=70?'real':w.score>=45?'watch':'fake';w.reasons=r;
     const clsSet=new Set(M.map(m=>cls4(m.s)+'/'+(m.b>0)));
-    w.conf=w.lowConf||w.dist==null||w.T==null?'低':(w.live||hero||(w.heroSus&&!w.heroSus.alt&&w.heroSus.fits)||(M.length&&clsSet.size===1&&w.tol<=10))?'高':'中';
+    w.conf=w.smallArmy?'高':w.lowConf||w.dist==null||w.T==null?'低':(w.live||hero||(w.heroSus&&!w.heroSus.alt&&w.heroSus.fits)||(M.length&&clsSet.size===1&&w.tol<=10))?'高':'中';
     if(M.length){const ss=M.map(m=>m.send);w.sendLo=Math.min(...ss);w.sendHi=Math.max(...ss);w.send=(w.sendLo+w.sendHi)/2;w.assumed=false}
     else{const inf=w.fast!=null&&w.fast>0&&w.fast<=5;w.assumed=!inf;w.send=w.dist!=null?w.arr-travel(w.dist,(inf?w.fast:3)*mult,1,TH)*w.sm*36e5:null;w.sendLo=w.sendHi=w.send}
   });
   return {tg,og,missing,heroes};
 }
 
-const VLABEL={real:'可能真攻',watch:'待觀察',fake:'可能 fake',spy:'偵察'};
+const VLABEL={real:'可能真攻',watch:'待觀察',fake:'可能 fake',sure:'fake',natars:'Natars',spy:'偵察'};
+const SKIP=w=>w.type==='spy'||w.natars;
 const TLABEL={siege:'攻城',attack:'攻擊',raid:'搶奪',spy:'偵察'};
-const COL={real:'var(--brick)',watch:'var(--gold)',fake:'var(--grey)',spy:'var(--grey)'};
+const COL={real:'var(--brick)',watch:'var(--gold)',fake:'var(--grey)',sure:'#5b5446',natars:'#7a5ca8',spy:'var(--grey)'};
 let multiDay=false;
 const FASTN=f=>f<=3?'投石車':f<=4?'衝車／參議員':f<=5?'禁衛兵／族長':f<=7?'步兵':f<=10?'慢騎兵':'快騎兵';
 const fmt=ms=>{const d=new Date(ms+TZOUT*36e5);const t=[d.getUTCHours(),d.getUTCMinutes(),d.getUTCSeconds()].map(n=>String(n).padStart(2,'0')).join(':');return multiDay?`${d.getUTCMonth()+1}/${d.getUTCDate()} ${t}`:t};
@@ -599,7 +602,7 @@ function run(){
     if(isFinite(after)&&seen!=null){tol=Math.min(tol,(seen-after)/6e4);}
     const merged=lists.length>1;
     keep.forEach(w=>{if(seen!=null)w.seen=seen;w.tol=tol;if(isFinite(after))w.sentAfter=after;if(merged)w.repasted=lists.length;waves.push(w)})});
-  waves.sort((a,b)=>a.line-b.line);
+  waves.sort((a,b)=>a.line-b.line);waves.forEach(w=>{w.natars=/^\s*natars?\s*$|賴達|納塔/i.test(w.atk||'')});
   const errsOwn=errs.filter(n=>n<=textL.split('\n').length);
   const vill={};for(const k in SCOUT)vill[k]={...SCOUT[k]};for(const k in manual){const sv=vill[k];vill[k]=sv?{...sv,...Object.fromEntries(Object.entries(manual[k]).filter(([kk,v])=>v!=null&&v!==''&&!(v===false&&sv[kk]))),note:[manual[k].note,sv.note].filter(Boolean).join('；')}:manual[k]}const {tg,og,missing,heroes}=analyze(waves,vill,players,cfg,heroDefs,roster);W=waves;TG=tg;MISS=missing;
   $('tpl').hidden=!missing.size;$('tpl').textContent=`補上 ${missing.size} 個缺座標的來源村範本`;
@@ -610,7 +613,7 @@ function run(){
   const tscore=Object.entries(tg).map(([k,ws])=>({k,name:ws[0].tName,c:ws[0].tc,ws,best:Math.max(...ws.map(w=>w.score)),real:ws.filter(w=>w.verdict==='real').length})).sort((a,b)=>b.best-a.best||b.ws.length-a.ws.length);
   const hot=tscore.filter(t=>t.real>0).map(t=>t.name);
   $('finding').textContent=!waves.length?'來襲攻擊分析':hot.length?`${tscore.length} 個目標中，最可能被真打的是 ${hot.slice(0,3).join('、')}`:`${tscore.length} 個目標都還看不出明確主力`;
-  $('figs').innerHTML=[[waves.length,'總波數'],[new Set(waves.map(w=>w.atk)).size,'攻擊者'],[tscore.length,'被打的盟友村'],[sieges,'攻城波'],[n('real'),'可能真攻','r'],[n('watch'),'待觀察','g'],[n('fake'),'可能 fake']].map(([v,l,c])=>`<div class="${c||''}"><b>${v}</b><span>${l}</span></div>`).join('');
+  $('figs').innerHTML=[[waves.length,'總波數'],[new Set(waves.map(w=>w.atk)).size,'攻擊者'],[tscore.length,'被打的盟友村'],[sieges,'攻城波'],[n('real'),'可能真攻','r'],[n('watch'),'待觀察','g'],[n('fake'),'可能 fake'],[n('sure'),'fake'],...(n('natars')?[[n('natars'),'Natars']]:[])].map(([v,l,c])=>`<div class="${c||''}"><b>${v}</b><span>${l}</span></div>`).join('');
   drawTL(tscore);renderDef(tscore);renderAll(waves);renderHero(heroes);renderAAR(waves,og);
   // attackers
   const ag={};waves.forEach(w=>{const a=ag[w.atk]=ag[w.atk]||{n:0,s:0,a:0,r:0,t:new Set(),v:new Set(),real:0};a.n++;a[w.type==='siege'?'s':w.type==='attack'?'a':'r']++;a.t.add(w.tKey);a.v.add(w.oKey);if(w.verdict==='real')a.real++});
@@ -654,10 +657,10 @@ const ro=new ResizeObserver(()=>drawTL());ro.observe(tlsvg);
 const hms=ms=>{if(ms==null||!isFinite(ms))return '—';const t=Math.round(ms/1e3);return Math.floor(t/3600)+':'+String(Math.floor(t%3600/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
 let ALLROWS=[];
 function renderAAR(waves,og){
-  const ws=waves.filter(w=>w.type!=='spy');if(!ws.length){$('aar').textContent='還沒有資料。';return}
+  const ws=waves.filter(w=>!SKIP(w));if(!ws.length){$('aar').textContent='還沒有資料。';return}
   const tzs=`GMT${TZOUT>=0?'+':''}${TZOUT}`;const d0=new Date(Math.min(...ws.map(w=>w.arr))+TZOUT*36e5);
   const best=w=>w.matches.length?w.matches.reduce((x,y)=>Math.abs(y.diff)<Math.abs(x.diff)?y:x):null;
-  const real=ws.filter(w=>w.verdict==='real').sort((a,b)=>b.score-a.score),watch=ws.filter(w=>w.verdict==='watch'),fake=ws.filter(w=>w.verdict==='fake');
+  const real=ws.filter(w=>w.verdict==='real').sort((a,b)=>b.score-a.score),watch=ws.filter(w=>w.verdict==='watch'),fake=ws.filter(w=>w.verdict==='fake'||w.verdict==='sure');
   const L=[];const P=t=>L.push(t);
   P('敵方攻勢研判摘要（AAR）');P(`${d0.getUTCFullYear()}-${String(d0.getUTCMonth()+1).padStart(2,'0')}-${String(d0.getUTCDate()).padStart(2,'0')}　時間皆為 ${tzs}`);P('');
   P('■ 結論摘要');
