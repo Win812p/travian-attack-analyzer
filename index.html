@@ -135,16 +135,16 @@ td ul{margin:0;padding-left:1.1em}td li{margin:1px 0}
     <p class="note">3 倍速服倍率填 2（投石車 6、衝車 8 格／時），攻城模式行軍時間 ×2。競技場每級 +10%、鞋子 +X%，都只算超過 20 格的路段，鞋子要英雄同行才有效。「發現延遲上限」是盟友從敵人發兵到看見攻擊最多晚了幾分鐘，延遲越小，對得上的組合越少，判斷越準。已知發兵時段用顯示時區填，標籤上會寫出目前是哪個時區。</p>
     <p class="note" id="msg"></p>
     <div class="gs">
-      <h3>Google 試算表偵察資料</h3>
+      <h3>Google 試算表偵察資料 <span class="note" style="font-weight:400">（需在 claude.ai 開啟，並連接 Google Sheets）</span></h3>
       <div class="row">
-        <label class="f">試算表 ID 或網址 <input id="gsid" type="text" style="width:16em" value="1ZQ3IScVKyWiR1ytrYXBktWEdQ8wdTTMI8TS7pCRhohc"></label>
+        <label class="f">試算表 ID 或網址 <input id="gsid" type="text" style="width:16em" placeholder="貼上試算表網址"></label>
         <label class="f">範圍 <input id="gsrange" type="text" style="width:12em" value="ScoutResult!A1:P1000"></label>
         <button class="btn" id="gsload">從試算表載入</button>
       </div>
       <p class="note" id="gsmsg">會讀 Coordinate、Player、Village、Population、Army、Cranny、Scout Date、Raw Note 等欄，當成村莊情報；下方文字框手動寫的同座標村莊優先。</p>
     </div>
     <div class="gs" id="shbox">
-      <h3>盟友共用回報</h3>
+      <h3>盟友共用回報 <span class="note" style="font-weight:400">（需在 claude.ai 開啟並登入）</span></h3>
       <p class="note" id="shmsg">連線中…</p>
       <div class="row">
         <label class="f">你的名字 <input id="me" type="text" style="width:8em"></label>
