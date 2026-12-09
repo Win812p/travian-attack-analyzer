@@ -229,7 +229,7 @@ td ul{margin:0;padding-left:1.1em}td li{margin:1px 0}
     <div class="two">
       <ul class="note" style="margin:0;padding-left:1.2em">
         <li>攻城模式要 1000 隻以上的兵且帶衝車，成本高，+30。搶奪 −10。</li>
-        <li>組合比對：把每種兵速 × 競技場 0–20 級 × 有鞋／沒鞋都算一次理論行軍時間，比集結點顯示的路程多 0 到「發現延遲上限」分鐘的才算對得上。同一村各波的競技場等級必須一致，會互相篩選。</li>
+        <li>組合比對：把每種兵速 × 競技場 0–20 級 × 有鞋／沒鞋都算一次理論行軍時間，比集結點顯示的路程多 0 到「發現延遲上限」分鐘的才算對得上。競技場等級在一次行動中可能升也可能降，所以各波獨立比對，不強制同村一致。</li>
         <li>只對得上投石車或衝車 +5（佯攻也用最慢的攻城兵種，所以只小幅加分）；要有鞋才對得上（英雄同行）+25；只有沒鞋對得上 −15（佯攻一律無鞋）；同一位英雄已確認在別波時，這波 −10；有鞋沒鞋都可以時，看最吻合的那組 ±5；全是無競技場 −5；落在已知發兵時段 +10，不在 −10。</li>
         <li>對不上任何組合時，改用「無競技場、無鞋時最快可能的兵」判斷。顯示路程比最慢的投石車還久，代表數字有誤。</li>
         <li>抓到英雄同行（兵種列第 11 欄，或表格類型欄寫「英雄」）直接判定真攻，分數至少 85。英雄偵測找到「同村加速倍率特別高」的那一波，分數至少 80；若也可解釋成衝車混投石車，至少 70。</li>
@@ -249,7 +249,7 @@ td ul{margin:0;padding-left:1.1em}td li{margin:1px 0}
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const KEY='atk-analyzer-v3';const FIELDS=['tzin','tzout','base','mult','tol','maxts','bootl','th','w1','w2','gsid','gsrange','me'];
+const KEY='atk-analyzer-v3';const FIELDS=['tzin','tzout','base','mult','tol','maxts','bootl','th','w1','w2','gsid','gsrange','me','tname','tcoord'];
 const UNITS=[['羅馬',['古羅馬步兵',6],['禁衛兵',5],['帝國兵',7],['使者騎士',16],['帝國騎士',14],['將軍騎士',10],['衝車',4],['火焰投石車',3],['參議員',4]],['條頓',['棍棒兵',7],['矛兵',7],['斧頭兵',6],['偵察兵',9],['聖騎士',10],['條頓騎士',9],['衝車',4],['投石車',3],['酋長',4]],['高盧',['方陣兵',7],['劍士',6],['探路者',17],['雷法師',19],['德魯伊騎兵',16],['海頓聖騎',13],['衝車',4],['投石車',3],['族長',5]]];
 const CLASSES=[3,4,5,6,7,9,10,13,14,16,17,19];
 const SAMPLE=`# 目標 小麥 (16|40)
@@ -538,14 +538,16 @@ function run(){
   let win=null;if($('w1').value&&$('w2').value){const {y,m,d}=baseParts();const tm=v=>v.split(':').map(Number);const [a1,a2]=tm($('w1').value),[b1,b2]=tm($('w2').value);let A=mk(y,m,d,a1,a2,0,TZOUT),B=mk(y,m,d,b1,b2,0,TZOUT);if(B<A)B+=864e5;win=[A,B]}
   const cfg={mult:Math.max(.1,+$('mult').value||1),TH:Math.max(0,+$('th').value||0),maxTS:Math.max(0,Math.min(20,+$('maxts').value||0)),bootList:$('bootl').value.split(/[,，\s]+/).map(Number).filter(x=>x>0),win};
   const shared=$('shuse').checked?REPORTS.map(r=>`\n# 回報 ${r.by||''}\n# 時區 ${r.tz}\n# 日期 ${r.base}\n# 發現延遲 ${r.tol}\n${r.low?'# 把握度 低\n':''}${r.text}\n`).join(''):'';
-  const parsed=parse(text+'\n# 回報\n'+shared,Math.max(0,+$('tol').value||0));const {vill:manual,players,errs,heroDefs,roster}=parsed;
+  const tnL=$('tname').value.trim(),tcL=coord($('tcoord').value);
+  const textL=(!/^\s*#\s*(目標|target)/im.test(text)&&(tnL||tcL)&&text.trim())?`# 目標 ${tnL}${tcL?' ('+tcL.k+')':''}\n`+text:text;
+  const parsed=parse(textL+'\n# 回報\n'+shared,Math.max(0,+$('tol').value||0));const {vill:manual,players,errs,heroDefs,roster}=parsed;
   // 同一波被不同盟友回報才合併；同一人回報的同秒多波是真的多波
   const dk={};parsed.waves.forEach(w=>{const k=[w.tc?w.tc.k:w.tName,w.atk,w.oName,w.type,Math.round(w.arr/1e3)].join('~');((dk[k]=dk[k]||{})[w.by||'']=dk[k][w.by||'']||[]).push(w)});
   const waves=[];Object.values(dk).forEach(g=>{const lists=Object.values(g);const keep=lists.reduce((a,b)=>b.length>a.length?b:a);
     const seens=lists.flat().map(w=>w.seen).filter(x=>x!=null);const tols=lists.flat().map(w=>w.tol);
     keep.forEach(w=>{if(seens.length)w.seen=Math.max(...seens);w.tol=Math.min(...tols);waves.push(w)})});
   waves.sort((a,b)=>a.line-b.line);
-  const errsOwn=errs.filter(n=>n<=text.split('\n').length);
+  const errsOwn=errs.filter(n=>n<=textL.split('\n').length);
   const vill={};for(const k in SCOUT)vill[k]={...SCOUT[k]};for(const k in manual){const sv=vill[k];vill[k]=sv?{...sv,...Object.fromEntries(Object.entries(manual[k]).filter(([kk,v])=>v!=null&&v!==''&&!(v===false&&sv[kk]))),note:[manual[k].note,sv.note].filter(Boolean).join('；')}:manual[k]}const {tg,og,missing,heroes}=analyze(waves,vill,players,cfg,heroDefs,roster);W=waves;TG=tg;MISS=missing;
   $('tpl').hidden=!missing.size;$('tpl').textContent=`補上 ${missing.size} 個缺座標的來源村範本`;
   multiDay=new Set(waves.map(w=>dayOf(w.arr))).size>1;
