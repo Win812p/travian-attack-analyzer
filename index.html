@@ -120,12 +120,13 @@ td ul{margin:0;padding-left:1.1em}td li{margin:1px 0}
     <details id="libbox">
       <summary>座標庫（自動記住，不用每次重新輸入）<span class="note" id="libcnt"></span></summary>
       <p class="note">每次分析時，<code># 目標 村名 (x|y)</code>、<code># 我方村莊</code> 和 <code># 村莊情報</code> 裡有座標的村莊會自動存進這裡，存在這台電腦的瀏覽器。之後集結點只要寫 <code># 目標 村名</code>，敵方村名也會自動對到座標。可以直接編輯；同名的村，這次貼上的資料優先。我方村莊備註寫 <code>大寶庫</code> 或 <code>寶庫</code>，防守優先順序會排前面。</p>
-      <label class="note">我方村莊（村名 (x|y), 備註）</label>
-      <textarea id="libown" spellcheck="false" style="min-height:6em" placeholder="拍拍寶庫 (49|-7), 大寶庫&#10;安仔大寶 (38|10), 寶庫"></textarea>
-      <label class="note">敵方村莊（村名 (x|y), 人口, 備註）</label>
-      <textarea id="libenemy" spellcheck="false" style="min-height:6em" placeholder="09. Sarpsborg (-15|35), , // 7marre"></textarea>
+      <label class="note">我方村莊（村名 (x|y), 備註；可用 <code># 玩家名</code> 分組）</label>
+      <textarea id="libown" spellcheck="false" style="min-height:6em" placeholder="# 歐西修&#10;拍拍寶庫 (49|-7), 大寶庫&#10;&#10;# 安仔&#10;安仔大寶 (38|10), 寶庫"></textarea>
+      <label class="note">敵方村莊（村名 (x|y), 人口, 備註；可用 <code># 玩家名</code> 分組，下面的村都算那位玩家）</label>
+      <textarea id="libenemy" spellcheck="false" style="min-height:6em" placeholder="# 7marre&#10;09. Sarpsborg (-15|35)&#10;06. Fredrikstad (-9|36)&#10;&#10;# Babyface&#10;Babyface 07 (-11|44), 1200, 9田"></textarea>
       <div class="row">
         <button class="btn" id="libshare" hidden>分享座標庫給盟友</button>
+        <button class="btn" id="libgroup">敵方依玩家分組</button>
         <button class="btn" id="libclear">清空座標庫</button>
         <span class="note" id="libmsg"></span>
       </div>
@@ -380,7 +381,7 @@ function parse(text,defTol){CUR_BASE=null;let REP='',SEG=0;
       if(/^回報/.test(h)){REP=h.replace(/^回報\s*/,'');SEG++;sec='atk';tgt=null;copy=null;tz=TZIN;tol=defTol;CUR_BASE=null;low=false;return}
       sec='atk';return;
     }
-    if(sec==='vil'){const c=coord(line);if(!c){errs.push(i+1);return}const nm=line.slice(0,line.search(COORD)).replace(/[,\t，]\s*$/,'').trim();const rest=line.slice(line.search(COORD)).replace(COORD,'').split(/[,\t，]/).map(s=>s.trim()).filter(Boolean);const pop=rest.length&&/^\d+$/.test(rest[0])?+rest.shift():null;const note=rest.join(' ');const tsm=note.match(/(?:競技場|TS)\s*(\d{1,2})/i);vill[c.k]={c,name:nm,pop,note,ts:tsm?Math.min(20,+tsm[1]):/無競技場|沒競技場|no ts/i.test(note)?0:null,city:/城市|city/i.test(note),hammer:/主攻|hammer|錘/i.test(note),fake:/fake|假|佯/i.test(note),wiped:/埋光|清空|被清|wiped|死兵|死了|撞死/i.test(note),boots:(note.match(/鞋\s*(\d{1,3})\s*%?/)||[])[1]!=null?+(note.match(/鞋\s*(\d{1,3})/)[1]):null,speed:(note.match(/(?:兵速|步兵)\s*(\d{1,2})/)||[])[1]?+note.match(/(?:兵速|步兵)\s*(\d{1,2})/)[1]:null};return}
+    if(sec==='vil'){const c=coord(line);if(!c){errs.push(i+1);return}const nm=line.slice(0,line.search(COORD)).replace(/[,\t，]\s*$/,'').trim();const rest=line.slice(line.search(COORD)).replace(COORD,'').split(/[,\t，]/).map(s=>s.trim()).filter(Boolean);const pop=rest.length&&/^\d+$/.test(rest[0])?+rest.shift():null;const note=rest.join(' ');const tsm=note.match(/(?:競技場|TS)\s*(\d{1,2})/i);vill[c.k]={c,name:nm,pop,note,player:(note.match(/\/\/\s*(\S.*?)\s*$/)||[])[1]||null,ts:tsm?Math.min(20,+tsm[1]):/無競技場|沒競技場|no ts/i.test(note)?0:null,city:/城市|city/i.test(note),hammer:/主攻|hammer|錘/i.test(note),fake:/fake|假|佯/i.test(note),wiped:/埋光|清空|被清|wiped|死兵|死了|撞死/i.test(note),boots:(note.match(/鞋\s*(\d{1,3})\s*%?/)||[])[1]!=null?+(note.match(/鞋\s*(\d{1,3})/)[1]):null,speed:(note.match(/(?:兵速|步兵)\s*(\d{1,2})/)||[])[1]?+note.match(/(?:兵速|步兵)\s*(\d{1,2})/)[1]:null};return}
     if(sec==='hero'){const f=line.split(/\t|,|，/).map(s=>s.trim());const b=parseFloat(String(f[1]||'').replace('%',''));if(!f[0]||isNaN(b)){errs.push(i+1);return}heroDefs.push({name:f[0],boots:b,villages:f.slice(2).join(' ').split(/[\s、]+/).filter(Boolean)});return}
     if(sec==='own'){const c=coord(line);if(!c){errs.push(i+1);return}const nm=line.slice(0,line.search(COORD)).replace(/[,\t，]\s*$/,'').trim();const note=line.slice(line.search(COORD)).replace(COORD,'').replace(/^[\s,，\t]+/,'').trim();if(nm)roster[nm.toLowerCase()]={name:nm,c,note};return}
     if(m0=line.match(/^(?:看到)?跳出\s*[:：]?\s*((?:\d{4}-\d{1,2}-\d{1,2}\s+)?\d{1,2}:\d\d(?::\d\d)?)/)){if(last){const t=ptime(m0[1],tz);if(t){let ms=t.ms;if(!t.dated){while(ms>last.arr)ms-=864e5;while(last.arr-ms>864e5)ms+=864e5}last.seen=ms;last.tol=1;last.live=true}}return}
@@ -792,13 +793,22 @@ const tzo=[];for(let z=-12;z<=14;z++)tzo.push(`<option value="${z}">GMT${z>=0?'+
 const DEF={tzin:1,tzout:8,mult:2,tol:30,maxts:20,bootl:'25,50,75,100,125',th:20,w1:'',w2:''};Object.entries(DEF).forEach(([k,v])=>$(k).value=v);
 // 座標庫：我方／敵方村莊座標存在瀏覽器，分析時自動補座標
 const LKEY='atk-lib-v1';
-const libText=()=>`# 我方村莊\n${$('libown').value}\n# 村莊情報\n${$('libenemy').value}\n`;
+// 座標庫裡可以用「# 玩家名」分組：下面的村莊都算那位玩家的（等同每行後面加 // 玩家名）
+const ungroup=t=>{let P=null;return t.split('\n').map(l=>{const m=l.match(/^\s*#+\s*(.+?)\s*$/);if(m){P=m[1];return ''}if(!coord(l))return l;return P&&!/\/\//.test(l)?l.replace(/\s+$/,'')+' // '+P:l}).join('\n')};
+const libText=()=>`# 我方村莊\n${ungroup($('libown').value)}\n# 村莊情報\n${ungroup($('libenemy').value)}\n`;
+// 新村莊插進座標庫：有玩家且該玩家分組存在 → 插在分組最後；有分組但沒玩家 → 放最上面
+function libInsert(lines,line,player){const hs=lines.map((l,i)=>[i,(l.match(/^\s*#+\s*(.+?)\s*$/)||[])[1]]).filter(x=>x[1]);
+  if(!hs.length){lines.push(line);return}
+  const h=player&&hs.find(x=>x[1].toLowerCase()===player.toLowerCase());
+  if(h){let j=h[0]+1;while(j<lines.length&&!/^\s*#/.test(lines[j]))j++;lines.splice(j,0,line.replace(/,?\s*\/\/\s*\S.*$/,'').replace(/,\s*,?\s*$/,''));return}
+  if(player){lines.push('# '+player,line.replace(/,?\s*\/\/\s*\S.*$/,'').replace(/,\s*,?\s*$/,''));return}
+  lines.splice(hs[0][0],0,line)}
 function libSave(){try{localStorage.setItem(LKEY,JSON.stringify({own:$('libown').value,enemy:$('libenemy').value,at:Date.now()}))}catch(e){}
   const n=t=>t.split('\n').filter(l=>coord(l)).length;$('libcnt').textContent=`　我方 ${n($('libown').value)}・敵方 ${n($('libenemy').value)} 村`}
 // 把新村莊併進座標庫文字：同名（我方）或同座標／同名（敵方）就更新那一行
 function libMerge(id,entries,keyOf){const ta=$(id);const lines=ta.value.split('\n').filter(l=>l.trim());let changed=false;
-  entries.forEach(e=>{const i=lines.findIndex(l=>coord(l)&&keyOf(l,e));
-    if(i<0){lines.push(e.line);changed=true}else if(lines[i].trim()!==e.line&&e.replace(lines[i])){lines[i]=e.line;changed=true}});
+  entries.forEach(e=>{const flat=ungroup(lines.join('\n')).split('\n');const i=flat.findIndex(l=>coord(l)&&keyOf(l,e));
+    if(i<0){libInsert(lines,e.line,e.player);changed=true}else if(flat[i].trim()!==e.line&&e.replace(flat[i])){const grouped=flat[i]!==lines[i];lines[i]=grouped?e.line.replace(/,?\s*\/\/\s*\S.*$/,'').replace(/,\s*,?\s*$/,''):e.line;changed=true}});
   if(changed)ta.value=lines.join('\n');return changed}
 const lnm=l=>l.slice(0,l.search(COORD)).replace(/[,\t，]\s*$/,'').trim().toLowerCase();
 function learnLib(parsed){let ch=false;
@@ -806,10 +816,14 @@ function learnLib(parsed){let ch=false;
   Object.values(parsed.roster).forEach(o=>own.set(o.name.toLowerCase(),o));
   ch=libMerge('libown',[...own.values()].map(o=>({name:o.name.toLowerCase(),c:o.c,line:`${o.name} (${o.c.k})${o.note?', '+o.note:''}`,replace:old=>coord(old).k!==o.c.k||(!!o.note&&!old.includes(o.note))})),(l,e)=>lnm(l)===e.name)||ch;
   const en=Object.values(parsed.vill).filter(v=>v.name);
-  ch=libMerge('libenemy',en.map(v=>({name:v.name.toLowerCase(),c:v.c,line:`${v.name} (${v.c.k}), ${v.pop??''}, ${v.note||''}`.replace(/,\s*,\s*$/,'').replace(/,\s*$/,''),replace:old=>coord(old).k!==v.c.k||(!!v.note&&!old.includes(v.note))||(v.pop!=null&&!old.includes(String(v.pop)))})),(l,e)=>coord(l).k===e.c.k||lnm(l)===e.name)||ch;
+  ch=libMerge('libenemy',en.map(v=>({name:v.name.toLowerCase(),c:v.c,player:v.player,line:`${v.name} (${v.c.k}), ${v.pop??''}, ${v.note||''}`.replace(/,\s*,\s*$/,'').replace(/,\s*$/,''),replace:old=>coord(old).k!==v.c.k||(!!v.note&&!old.includes(v.note))||(v.pop!=null&&!old.includes(String(v.pop)))})),(l,e)=>coord(l).k===e.c.k||lnm(l)===e.name)||ch;
   if(ch){libSave();if(DB&&$('libshare').dataset.auto==='1')libPush()}}
 try{const L=JSON.parse(localStorage.getItem(LKEY)||'null');if(L){$('libown').value=L.own||'';$('libenemy').value=L.enemy||''}}catch(e){}
 ['libown','libenemy'].forEach(id=>$(id).addEventListener('change',()=>{libSave();run()}));
+$('libgroup').onclick=()=>{const flat=ungroup($('libenemy').value).split('\n').filter(l=>coord(l));const g=new Map();
+  flat.forEach(l=>{const m=l.match(/\/\/\s*(\S.*?)\s*$/);const P=m?m[1]:'';const clean=m?l.replace(/,?\s*\/\/\s*\S.*$/,'').replace(/,\s*,?\s*$/,''):l;(g.get(P)||g.set(P,[]).get(P)).push(clean)});
+  const out=[];(g.get('')||[]).forEach(l=>out.push(l));[...g.keys()].filter(k=>k).sort((a,b)=>a.localeCompare(b)).forEach(k=>{if(out.length)out.push('');out.push('# '+k,...g.get(k))});
+  $('libenemy').value=out.join('\n');libSave();run()};
 $('libclear').onclick=()=>{$('libown').value='';$('libenemy').value='';libSave();run()};
 async function libPush(){if(!DB)return;try{await DB.doc('intel/coords').set({own:$('libown').value,enemy:$('libenemy').value,at:Date.now(),by:$('me').value.trim()});$('libmsg').textContent='已分享給盟友。'}catch(err){$('libmsg').textContent='分享失敗：'+(err.code||'')}}
 $('libshare').onclick=libPush;
