@@ -117,6 +117,19 @@ td ul{margin:0;padding-left:1.1em}td li{margin:1px 0}
       <button class="btn" id="clear">清空</button>
       <button class="btn" id="copy">複製結果到盟頻</button>
     </div>
+    <details id="libbox">
+      <summary>座標庫（自動記住，不用每次重新輸入）<span class="note" id="libcnt"></span></summary>
+      <p class="note">每次分析時，<code># 目標 村名 (x|y)</code>、<code># 我方村莊</code> 和 <code># 村莊情報</code> 裡有座標的村莊會自動存進這裡，存在這台電腦的瀏覽器。之後集結點只要寫 <code># 目標 村名</code>，敵方村名也會自動對到座標。可以直接編輯；同名的村，這次貼上的資料優先。我方村莊備註寫 <code>大寶庫</code> 或 <code>寶庫</code>，防守優先順序會排前面。</p>
+      <label class="note">我方村莊（村名 (x|y), 備註）</label>
+      <textarea id="libown" spellcheck="false" style="min-height:6em" placeholder="拍拍寶庫 (49|-7), 大寶庫&#10;安仔大寶 (38|10), 寶庫"></textarea>
+      <label class="note">敵方村莊（村名 (x|y), 人口, 備註）</label>
+      <textarea id="libenemy" spellcheck="false" style="min-height:6em" placeholder="09. Sarpsborg (-15|35), , // 7marre"></textarea>
+      <div class="row">
+        <button class="btn" id="libshare" hidden>分享座標庫給盟友</button>
+        <button class="btn" id="libclear">清空座標庫</button>
+        <span class="note" id="libmsg"></span>
+      </div>
+    </details>
     <div class="row">
       <label class="f">集結點時區 <select id="tzin"></select></label>
       <label class="f">顯示時區 <select id="tzout"></select></label>
@@ -369,7 +382,7 @@ function parse(text,defTol){CUR_BASE=null;let REP='',SEG=0;
     }
     if(sec==='vil'){const c=coord(line);if(!c){errs.push(i+1);return}const nm=line.slice(0,line.search(COORD)).replace(/[,\t，]\s*$/,'').trim();const rest=line.slice(line.search(COORD)).replace(COORD,'').split(/[,\t，]/).map(s=>s.trim()).filter(Boolean);const pop=rest.length&&/^\d+$/.test(rest[0])?+rest.shift():null;const note=rest.join(' ');const tsm=note.match(/(?:競技場|TS)\s*(\d{1,2})/i);vill[c.k]={c,name:nm,pop,note,ts:tsm?Math.min(20,+tsm[1]):/無競技場|沒競技場|no ts/i.test(note)?0:null,city:/城市|city/i.test(note),hammer:/主攻|hammer|錘/i.test(note),fake:/fake|假|佯/i.test(note),wiped:/埋光|清空|被清|wiped|死兵|死了|撞死/i.test(note),boots:(note.match(/鞋\s*(\d{1,3})\s*%?/)||[])[1]!=null?+(note.match(/鞋\s*(\d{1,3})/)[1]):null,speed:(note.match(/(?:兵速|步兵)\s*(\d{1,2})/)||[])[1]?+note.match(/(?:兵速|步兵)\s*(\d{1,2})/)[1]:null};return}
     if(sec==='hero'){const f=line.split(/\t|,|，/).map(s=>s.trim());const b=parseFloat(String(f[1]||'').replace('%',''));if(!f[0]||isNaN(b)){errs.push(i+1);return}heroDefs.push({name:f[0],boots:b,villages:f.slice(2).join(' ').split(/[\s、]+/).filter(Boolean)});return}
-    if(sec==='own'){const c=coord(line);if(!c){errs.push(i+1);return}const nm=line.slice(0,line.search(COORD)).replace(/[,\t，]\s*$/,'').trim();if(nm)roster[nm.toLowerCase()]={name:nm,c};return}
+    if(sec==='own'){const c=coord(line);if(!c){errs.push(i+1);return}const nm=line.slice(0,line.search(COORD)).replace(/[,\t，]\s*$/,'').trim();const note=line.slice(line.search(COORD)).replace(COORD,'').replace(/^[\s,，\t]+/,'').trim();if(nm)roster[nm.toLowerCase()]={name:nm,c,note};return}
     if(m0=line.match(/^(?:看到)?跳出\s*[:：]?\s*((?:\d{4}-\d{1,2}-\d{1,2}\s+)?\d{1,2}:\d\d(?::\d\d)?)/)){if(last){const t=ptime(m0[1],tz);if(t){let ms=t.ms;if(!t.dated){while(ms>last.arr)ms-=864e5;while(last.arr-ms>864e5)ms+=864e5}last.seen=ms;last.tol=1;last.live=true}}return}
     if(sec==='ply'){const f=line.split(/\t|,|，/).map(s=>s.trim());if(!f[0]){errs.push(i+1);return}const num=x=>x!==undefined&&x!==''&&!isNaN(+x)?+x:null;players[f[0]]={ts:num(f[1]),boots:num((f[2]||'').replace('%',''))};return}
     if(TROOPROW.test(line)&&/[?\d]/.test(line)&&/-/.test(line)){if(last)last.comp=line.split(/\s+/).filter(Boolean);return}
@@ -433,7 +446,7 @@ function analyze(waves,vill,players,cfg,heroDefs=[],roster={}){
   const missing=new Map();
   waves.forEach((w,i)=>{
     w.id=i+1;
-    if(!w.tc){const o=roster[String(w.tName).toLowerCase()];if(o)w.tc=o.c}
+    {const o=roster[String(w.tName).toLowerCase()];if(!w.tc&&o)w.tc=o.c;const tag=w.tName+' '+(o&&o.note||'');w.tTier=/大寶庫|大宝库|big treasur/i.test(tag)?2:/寶庫|宝库|寶|WW|奇觀|wonder|treasur/i.test(tag)?1:0;w.tImp=w.tTier>0}
     if(!w.oc){const vs=byName[w.oName.toLowerCase()];const v=vs&&(vs.find(x=>x.player&&x.player.toLowerCase()===w.atk.toLowerCase())||vs[0]);if(v)w.oc=v.c;else missing.set(w.oName,w.atk)}
     w.tKey=w.tc?w.tc.k:w.tName;w.oKey=w.oc?w.oc.k:w.atk+'/'+w.oName;
     w.dist=w.tc&&w.oc?Math.hypot(w.tc.x-w.oc.x,w.tc.y-w.oc.y):null;
@@ -554,7 +567,7 @@ function analyze(waves,vill,players,cfg,heroDefs=[],roster={}){
     if(w.train===1&&w.type!=='siege'&&!(h&&(h.cat||h.ram||h.chief)))add(-5,'單波孤攻');
     const v=w.v;if(v){if(v.hammer)add(25,'已知主攻村');if(v.fake)add(-20,'此村曾發 fake');if(v.wiped)add(-15,'此村兵力近期被清過');if(v.pop!=null&&v.pop<300)add(-10,`來源村只有 ${v.pop} 人口`);
       const vt=vtype(v);if(vt.pts){add(Math.min(25,vt.pts),`來源村是${vt.tags.join('、')}：米多，養得起大軍`)}else if((v.pop||0)>=1000)add(5,'來源村人口 1000 以上');}
-    if(w.tImp)add(5,'目標是寶物村或奇觀');
+    if(w.tTier===2)add(15,'目標是我方大寶庫：防守優先');else if(w.tTier===1)add(10,'目標是我方寶庫／寶物村或奇觀：防守優先');
     if(w.denseT)w.dens===w.tDen?add(15,`此目標有 ${w.tDen} 波在 1 分鐘內抵達，比其他友軍村（中位數 ${w.denMed}）密集得多`):add(5,'此目標是波次最密集的友軍村之一');
     if(w.conv>=3)add(5,`前後 5 分鐘內有 ${w.conv} 名攻擊者打同一目標`);
     const hero=(h&&h.hero)||w.heroMark;
@@ -594,7 +607,8 @@ function run(){
   const shared=$('shuse').checked?REPORTS.map(r=>`\n# 回報 ${r.by||''}\n# 時區 ${r.tz}\n# 日期 ${r.base}\n# 發現延遲 ${r.tol}\n${r.low?'# 把握度 低\n':''}${r.text}\n`).join(''):'';
   const tnL=$('tname').value.trim(),tcL=coord($('tcoord').value);
   const textL=(!/^\s*#\s*(目標|target)/im.test(text)&&(tnL||tcL)&&text.trim())?`# 目標 ${tnL}${tcL?' ('+tcL.k+')':''}\n`+text:text;
-  const parsed=parse(textL+'\n# 回報\n'+shared,Math.max(0,+$('tol').value||0));const {vill:manual,players,errs,heroDefs,roster}=parsed;
+  const parsed=parse(textL+'\n# 回報\n'+shared,Math.max(0,+$('tol').value||0));const {players,errs,heroDefs}=parsed;
+  if(![SAMPLE,SAMPLE2].includes(text))learnLib(parsed);const lib=parse(libText(),0);const manual={...lib.vill,...parsed.vill},roster={...lib.roster,...parsed.roster};
   // 合併：同一波在不同回報或同一人後來再貼的集結點（新的一段）裡出現，只算一次。
   // 同一段裡同秒多波是真的多波。保留最早看到的時間；後來才出現的新波次，發兵一定在前一次複製之後。
   const dk={};parsed.waves.forEach(w=>{const k=[w.tc?w.tc.k:w.tName,w.atk,w.oName,w.type,Math.round(w.arr/1e3)].join('~');((dk[k]=dk[k]||{})[(w.by||'')+'@'+w.seg]=dk[k][(w.by||'')+'@'+w.seg]||[]).push(w)});
@@ -715,10 +729,11 @@ function advice(t){const real=t.ws.filter(w=>w.verdict==='real'),watch=t.ws.filt
   if(watch.length){const f=Math.min(...watch.map(w=>w.arr));return {lv:'watch',first:f,txt:'備援待命，盯緊新波次',who:[...new Set(watch.map(w=>w.atk+'/'+w.oName))]}}
   return {lv:'fake',first:Math.min(...t.ws.map(w=>w.arr)),txt:'可不補防，留意後續',who:[]}}
 function left(ms){const d=ms-Date.now();if(d<0)return '已到';const m=Math.round(d/6e4);return m<60?m+' 分':Math.floor(m/60)+' 時 '+m%60+' 分'}
-function renderDef(ts){lastTS=ts;const rows=ts.map(t=>({t,a:advice(t)})).sort((x,y)=>({real:0,watch:1,fake:2}[x.a.lv]-{real:0,watch:1,fake:2}[y.a.lv])||x.a.first-y.a.first);
-  $('dt').innerHTML='<thead><tr><th>目標</th><th>判定</th><th>波數</th><th>1 分鐘最密集</th><th>最早關鍵抵達</th><th>剩餘</th><th>建議</th><th>主力來源</th></tr></thead><tbody>'+rows.map(({t,a})=>`<tr><td><b>${esc(t.name)}</b>${t.c?' <span class="t">('+esc(t.c.k)+')</span>':''}</td><td><span class="pill p-${a.lv}">${VLABEL[a.lv]}</span></td><td class="n">${t.ws.length}</td><td class="n">${t.ws[0].tDen||0} 波${t.ws[0].denseT?' ⚑':''}</td><td class="t">${fmt(a.first)}</td><td class="t">${left(a.first)}</td><td>${a.txt}</td><td>${a.who.map(esc).join('、')||'—'}</td></tr>`).join('')+'</tbody>';
+function renderDef(ts){lastTS=ts;const RK=(t,a)=>{const b={real:0,watch:1,fake:2}[a.lv];const tier=t.ws[0].tTier||0;return a.lv==='fake'?b-tier*.1:b-tier*.6};
+  const rows=ts.map(t=>({t,a:advice(t)})).sort((x,y)=>RK(x.t,x.a)-RK(y.t,y.a)||x.a.first-y.a.first);
+  $('dt').innerHTML='<thead><tr><th>目標</th><th>判定</th><th>波數</th><th>1 分鐘最密集</th><th>最早關鍵抵達</th><th>剩餘</th><th>建議</th><th>主力來源</th></tr></thead><tbody>'+rows.map(({t,a})=>`<tr><td><b>${esc(t.name)}</b>${t.ws[0].tTier===2?' <span class="pill p-real">大寶庫</span>':t.ws[0].tTier===1?' <span class="pill p-watch">寶庫</span>':''}${t.c?' <span class="t">('+esc(t.c.k)+')</span>':''}</td><td><span class="pill p-${a.lv}">${VLABEL[a.lv]}</span></td><td class="n">${t.ws.length}</td><td class="n">${t.ws[0].tDen||0} 波${t.ws[0].denseT?' ⚑':''}</td><td class="t">${fmt(a.first)}</td><td class="t">${left(a.first)}</td><td>${a.txt}</td><td>${a.who.map(esc).join('、')||'—'}</td></tr>`).join('')+'</tbody>';
   const nr=rows.filter(r=>r.a.lv==='real').length,nf=rows.filter(r=>r.a.lv==='fake').length;
-  $('dnote').textContent=rows.length?`${nr} 個目標需要補防，${nf} 個目標看起來只有 fake。防守兵力優先給最早抵達的真攻目標；剩餘時間以你的電腦時鐘計算。`:'';}
+  $('dnote').textContent=rows.length?`${nr} 個目標需要補防，${nf} 個目標看起來只有 fake。防守兵力優先給最早抵達的真攻目標，大寶庫、寶庫排在同級目標前面（大寶庫待觀察也排在一般真攻前面）；剩餘時間以你的電腦時鐘計算。`:'';}
 setInterval(()=>{if(lastTS.length)renderDef(lastTS)},6e4);
 function summary(){
   if(!W.length)return '';const lines=['【來襲分析】'];
@@ -775,6 +790,30 @@ $('ref').innerHTML='<thead><tr><th>種族</th><th>兵種（格／時，1 倍速�
 
 const tzo=[];for(let z=-12;z<=14;z++)tzo.push(`<option value="${z}">GMT${z>=0?'+':''}${z}${z===1?'（遊戲時間）':z===8?'（台灣）':''}</option>`);$('tzin').innerHTML=$('tzout').innerHTML=tzo.join('');
 const DEF={tzin:1,tzout:8,mult:2,tol:30,maxts:20,bootl:'25,50,75,100,125',th:20,w1:'',w2:''};Object.entries(DEF).forEach(([k,v])=>$(k).value=v);
+// 座標庫：我方／敵方村莊座標存在瀏覽器，分析時自動補座標
+const LKEY='atk-lib-v1';
+const libText=()=>`# 我方村莊\n${$('libown').value}\n# 村莊情報\n${$('libenemy').value}\n`;
+function libSave(){try{localStorage.setItem(LKEY,JSON.stringify({own:$('libown').value,enemy:$('libenemy').value,at:Date.now()}))}catch(e){}
+  const n=t=>t.split('\n').filter(l=>coord(l)).length;$('libcnt').textContent=`　我方 ${n($('libown').value)}・敵方 ${n($('libenemy').value)} 村`}
+// 把新村莊併進座標庫文字：同名（我方）或同座標／同名（敵方）就更新那一行
+function libMerge(id,entries,keyOf){const ta=$(id);const lines=ta.value.split('\n').filter(l=>l.trim());let changed=false;
+  entries.forEach(e=>{const i=lines.findIndex(l=>coord(l)&&keyOf(l,e));
+    if(i<0){lines.push(e.line);changed=true}else if(lines[i].trim()!==e.line&&e.replace(lines[i])){lines[i]=e.line;changed=true}});
+  if(changed)ta.value=lines.join('\n');return changed}
+const lnm=l=>l.slice(0,l.search(COORD)).replace(/[,\t，]\s*$/,'').trim().toLowerCase();
+function learnLib(parsed){let ch=false;
+  const own=new Map();parsed.waves.forEach(w=>{if(w.tc&&w.tName&&w.tName!=='未指定'&&w.tName!==w.tc.k)own.set(w.tName.toLowerCase(),{name:w.tName,c:w.tc,note:''})});
+  Object.values(parsed.roster).forEach(o=>own.set(o.name.toLowerCase(),o));
+  ch=libMerge('libown',[...own.values()].map(o=>({name:o.name.toLowerCase(),c:o.c,line:`${o.name} (${o.c.k})${o.note?', '+o.note:''}`,replace:old=>coord(old).k!==o.c.k||(!!o.note&&!old.includes(o.note))})),(l,e)=>lnm(l)===e.name)||ch;
+  const en=Object.values(parsed.vill).filter(v=>v.name);
+  ch=libMerge('libenemy',en.map(v=>({name:v.name.toLowerCase(),c:v.c,line:`${v.name} (${v.c.k}), ${v.pop??''}, ${v.note||''}`.replace(/,\s*,\s*$/,'').replace(/,\s*$/,''),replace:old=>coord(old).k!==v.c.k||(!!v.note&&!old.includes(v.note))||(v.pop!=null&&!old.includes(String(v.pop)))})),(l,e)=>coord(l).k===e.c.k||lnm(l)===e.name)||ch;
+  if(ch){libSave();if(DB&&$('libshare').dataset.auto==='1')libPush()}}
+try{const L=JSON.parse(localStorage.getItem(LKEY)||'null');if(L){$('libown').value=L.own||'';$('libenemy').value=L.enemy||''}}catch(e){}
+['libown','libenemy'].forEach(id=>$(id).addEventListener('change',()=>{libSave();run()}));
+$('libclear').onclick=()=>{$('libown').value='';$('libenemy').value='';libSave();run()};
+async function libPush(){if(!DB)return;try{await DB.doc('intel/coords').set({own:$('libown').value,enemy:$('libenemy').value,at:Date.now(),by:$('me').value.trim()});$('libmsg').textContent='已分享給盟友。'}catch(err){$('libmsg').textContent='分享失敗：'+(err.code||'')}}
+$('libshare').onclick=libPush;
+setTimeout(libSave,0);
 let SCOUT={};const SKEY='atk-scout-v1';
 function scoutFromRows(rows){
   const h=(rows[0]||[]).map(x=>String(x).trim().toLowerCase());const ix=n=>h.findIndex(x=>x===n);
@@ -840,6 +879,10 @@ $('shscout').onclick=async()=>{if(!DB)return;let rows=null;try{rows=JSON.parse(l
   db.collection('reports').orderBy('at').onSnapshot(snap=>{if(!snap.metadata.fromCache){clearTimeout(to)}
     REPORTS=snap.docs.map(d=>({id:d.id,...d.data()}));if(REPORTS.length&&[SAMPLE,SAMPLE2].includes($('src').value))$('src').value='';renderReports();shmsg(`共 ${REPORTS.length} 份盟友回報，自動同步中。`+(cw===false?'你目前只有檢視權限，看得到但不能送出；請擁有者用 Email 邀請你當編輯者。':''));run()},
     err=>{clearTimeout(to);shmsg(err.code==='revoked'?'共用資料連線中斷。':'讀取共用回報失敗：'+err.code,true)});
+  $('libshare').hidden=cw===false;
+  db.doc('intel/coords').onSnapshot(snap=>{if(!snap.exists)return;const d=snap.data();let ch=false;
+    const add=(id,txt)=>{const have=new Set($(id).value.split('\n').filter(l=>coord(l)).map(l=>lnm(l)+'|'+coord(l).k));const extra=String(txt||'').split('\n').filter(l=>coord(l)&&!have.has(lnm(l)+'|'+coord(l).k));if(extra.length){$(id).value=($(id).value.trim()?$(id).value.trim()+'\n':'')+extra.join('\n');ch=true}};
+    add('libown',d.own);add('libenemy',d.enemy);if(ch){libSave();run();$('libmsg').textContent=`已併入盟友共用的座標庫${d.by?'（'+d.by+' 分享）':''}。`}},()=>{});
   db.doc('intel/scout').onSnapshot(snap=>{if(!snap.exists)return;const d=snap.data();
     let localAt=0;try{localAt=JSON.parse(localStorage.getItem(SKEY)||'null')?.at||0}catch(e){}
     if(Array.isArray(d.rows)&&d.at>localAt){try{SCOUT=scoutFromRows(d.rows);gsStatus(`已載入盟友共用的 ${Object.keys(SCOUT).length} 個偵察村莊（${new Date(d.at).toLocaleString()}${d.by?'，'+d.by+' 分享':''}）。`);run()}catch(e){}}},()=>{});
