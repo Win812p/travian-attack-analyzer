@@ -66,7 +66,7 @@ th{font-weight:700;color:var(--mute);white-space:nowrap}
 td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .t{white-space:nowrap;font-variant-numeric:tabular-nums}
 .pill{display:inline-block;padding:1px 9px;border-radius:999px;font-weight:700;white-space:nowrap;font-size:13px}
-.p-real{background:var(--brick);color:#fff}.p-watch{background:var(--gold);color:#2a2418}.p-fake{background:var(--grey);color:#1b1a16}.p-spy{border:1px solid var(--line)}.p-sure{background:#5b5446;color:#fff}.p-natars{background:#7a5ca8;color:#fff}.p-error{border:1px dashed var(--brick);color:var(--brick)}
+.p-real{background:var(--brick);color:#fff}.p-watch{background:var(--gold);color:#2a2418}.p-fake{background:var(--grey);color:#1b1a16}.p-spy{border:1px solid var(--line)}.cl{white-space:nowrap;line-height:1.6;min-height:1.6em}.p-sure{background:#5b5446;color:#fff}.p-natars{background:#7a5ca8;color:#fff}.p-error{border:1px dashed var(--brick);color:var(--brick)}
 td ul{margin:0;padding-left:1.1em}td li{margin:1px 0}
 .pos{color:var(--brick)}.neg{color:var(--mute)}
 .err{color:var(--brick);font-weight:700}
@@ -426,7 +426,7 @@ function parse(text,defTol){CUR_BASE=null;let REP='',SEG=0;
 function travel(d,v,f,TH){return d<=TH?d/v:TH/v+(d-TH)/(v*f)}
 // 遊戲裡行軍時間秒數以下捨去
 const floorH=h=>Math.floor(h*3600+1e-6)/3600;
-const UNAME={3:'投石車',4:'衝車／參議員',5:'禁衛兵／族長',6:'慢步兵',7:'步兵',9:'偵察／騎',10:'騎兵',13:'騎兵',14:'騎兵',16:'快騎兵',17:'探路者',19:'雷法師'};
+const UNAME={3:'投石車',4:'衝車／參議員',5:'步兵(5)',6:'步兵(6)',7:'步兵(7)',9:'偵察／騎',10:'騎兵',13:'騎兵',14:'騎兵',16:'快騎兵',17:'探路者',19:'雷法師'};
 // 來源村類型：米越多越可能是主力村
 function vtype(v){const n=v.note||'';const tags=[];let pts=0;
   if(/15\s*(田|c|米|crop)/i.test(n)){tags.push('15 田');pts+=15}else if(/9\s*(田|c|米|crop)/i.test(n)){tags.push('9 田');pts+=10}
@@ -598,7 +598,7 @@ const SKIP=w=>w.type==='spy'||w.natars||w.dataErr;
 const TLABEL={siege:'攻城',attack:'攻擊',raid:'搶奪',spy:'偵察'};
 const COL={real:'var(--brick)',watch:'var(--gold)',fake:'var(--grey)',sure:'#5b5446',natars:'#7a5ca8',error:'#8a8a8a',spy:'var(--grey)'};
 let multiDay=false;
-const FASTN=f=>f<=3?'投石車':f<=4?'衝車／參議員':f<=5?'禁衛兵／族長':f<=7?'步兵':f<=10?'慢騎兵':'快騎兵';
+const FASTN=f=>f<=3?'投石車':f<=4?'衝車／參議員':f<=7?'步兵('+f+')':f<=10?'慢騎兵':'快騎兵';
 const fmt=ms=>{const d=new Date(ms+TZOUT*36e5);const t=[d.getUTCHours(),d.getUTCMinutes(),d.getUTCSeconds()].map(n=>String(n).padStart(2,'0')).join(':');return multiDay?`${d.getUTCMonth()+1}/${d.getUTCDate()} ${t}`:t};
 const dayOf=ms=>{const d=new Date(ms+TZOUT*36e5);return d.getUTCMonth()+'/'+d.getUTCDate()};
 const comboTxt=m=>`${UNAME[m.s]||'速度'+m.s}・競技場${m.ts}・${m.b?'鞋'+m.b+'%':'無鞋'}（${m.diff>=0?'+':''}${m.diff.toFixed(1)}分）`;
@@ -653,9 +653,21 @@ function run(){
   $('vt').innerHTML='<thead><tr><th>來源村</th><th>攻擊者</th><th>座標</th><th>人口</th><th>備註／偵察</th><th>波數</th><th>目標數</th><th>距離</th><th>推定競技場</th><th>最快可能兵速</th><th>可能真攻</th></tr></thead><tbody>'+vr.map(r=>`<tr><td><b>${esc(r.w0.oName)}</b></td><td>${esc(r.w0.atk)}</td><td class="t">${r.w0.oc?esc('('+r.w0.oc.k+')'):'—'}</td><td class="n">${r.v?.pop??'—'}</td><td>${esc(r.v?.note||'')}</td><td class="n">${r.ws.length}</td><td class="n">${r.t}</td><td class="n">${r.dist.length?Math.min(...r.dist).toFixed(1)+(r.dist.length>1&&Math.max(...r.dist)-Math.min(...r.dist)>.05?'–'+Math.max(...r.dist).toFixed(1):''):'—'}</td><td>${r.w0.v&&r.w0.v.ts!=null?r.w0.v.ts+' 級（已知）':(()=>{const per=r.ws.filter(x=>x.tsInfer&&!x.lowConf).map(x=>x.tsInfer.length>3?Math.min(...x.tsInfer)+'–'+Math.max(...x.tsInfer):x.tsInfer.join('/'));return per.length?[...new Set(per)].join('；')+' 級':'—'})()}</td><td class="n">${r.um!=null?r.um:'—'}</td><td class="n">${r.real}</td></tr>`).join('')+'</tbody>';
   // waves
   const ws=[...waves].sort((a,b)=>a.tKey.localeCompare(b.tKey)||a.arr-b.arr);
-  $('wt').innerHTML='<thead><tr><th>#</th><th>目標</th><th>攻擊者・來源</th><th>類型</th><th>抵達</th><th>距離</th><th>顯示路程</th><th>最慢兵種</th><th>對得上的組合</th><th>推估發兵</th><th>分數</th><th>把握度</th><th>判定與理由</th></tr></thead><tbody>'+ws.map(w=>`<tr><td class="n">${w.id}</td><td><b>${esc(w.tName)}</b></td><td>${esc(w.atk)}・${esc(w.oName)}</td><td>${TLABEL[w.type]}</td><td class="t">${fmt(w.arr)}</td><td class="n">${w.dist!=null?w.dist.toFixed(1):'—'}</td><td class="t">${w.T!=null?fmtH(w.T):'—'}</td><td><b>${slowTxt(w.slowT)}</b>${w.slowT&&w.slowT.set.length<4?'<br><span class="neg">'+w.slowT.src+'</span>':''}</td><td>${w.matches.length?(w.matches.slice().sort((a,b)=>a.diff-b.diff).slice(0,4).map(comboTxt).map(esc).join('<br>')+(w.matches.length>4?`<br><span class="neg">等 ${w.matches.length} 組</span>`:'')):w.fast?'最快 '+w.fast+'（'+FASTN(w.fast)+'）':w.fast===0?'數字有誤':'—'}</td><td class="t">${w.send==null?'—':w.sendHi-w.sendLo>1e3?fmt(w.sendLo)+'<br>～'+fmt(w.sendHi):fmt(w.send)+(w.assumed?' *':'')}</td><td class="n">${w.score}</td><td>${w.conf||'—'}</td><td><span class="pill p-${w.verdict}">${VLABEL[w.verdict]}</span><ul>${w.reasons.map(([d,t])=>`<li class="${d>0?'pos':d<0?'neg':''}">${d>0?'+'+d:d<0?d:'・'} ${esc(t)}</li>`).join('')}</ul></td></tr>`).join('')+'</tbody>';
+  $('wt').innerHTML='<thead><tr><th>#</th><th>目標</th><th>攻擊者・來源</th><th>類型</th><th>抵達</th><th>距離</th><th>顯示路程</th><th>最慢兵種</th><th>對得上的組合</th><th>推估發兵</th><th>行軍時間</th><th>分數</th><th>把握度</th><th>判定與理由</th></tr></thead><tbody>'+ws.map(w=>`<tr><td class="n">${w.id}</td><td><b>${esc(w.tName)}</b></td><td>${esc(w.atk)}・${esc(w.oName)}</td><td>${TLABEL[w.type]}</td><td class="t">${fmt(w.arr)}</td><td class="n">${w.dist!=null?w.dist.toFixed(1):'—'}</td><td class="t">${w.T!=null?fmtH(w.T):'—'}</td><td><b>${slowTxt(w.slowT)}</b>${w.slowT&&w.slowT.set.length<4?'<br><span class="neg">'+w.slowT.src+'</span>':''}</td>${cmbCells(w)}<td class="n">${w.score}</td><td>${w.conf||'—'}</td><td><span class="pill p-${w.verdict}">${VLABEL[w.verdict]}</span><ul>${w.reasons.map(([d,t])=>`<li class="${d>0?'pos':d<0?'neg':''}">${d>0?'+'+d:d<0?d:'・'} ${esc(t)}</li>`).join('')}</ul></td></tr>`).join('')+'</tbody>';
 }
 
+// 對得上的組合、推估發兵、行軍時間三欄逐筆對齊
+function cmbCells(w){const L=x=>`<div class="cl">${x}</div>`;
+  if(!w.matches.length){const c=w.fast?'最快 '+w.fast+'（'+FASTN(w.fast)+'）':w.fast===0?'數字有誤':'—';
+    const snd=w.send==null?'—':w.sendHi-w.sendLo>1e3?fmt(w.sendLo)+'<br>～'+fmt(w.sendHi):fmt(w.send)+(w.assumed?' *':'');
+    const tr=w.send!=null&&w.sendHi-w.sendLo<=1e3?hms(w.arr-w.send)+(w.assumed?' *':''):w.T!=null?'≥ '+hms(w.T*36e5):'—';
+    return `<td>${c}</td><td class="t">${snd}</td><td class="t">${tr}</td>`}
+  const top=w.matches.slice().sort((a,b)=>a.diff-b.diff).slice(0,4);const more=w.matches.length>4;
+  const c=top.map(m=>L(esc(comboTxt(m)))).join('')+(more?L(`<span class="neg">等 ${w.matches.length} 組</span>`):'');
+  const snd=top.map(m=>L(fmt(m.send))).join('')+(more?L(`<span class="neg">${fmt(w.sendLo)}～${fmt(w.sendHi)}</span>`):'');
+  const lo=Math.min(...w.matches.map(m=>w.arr-m.send)),hi=Math.max(...w.matches.map(m=>w.arr-m.send));
+  const tr=top.map(m=>L(hms(w.arr-m.send))).join('')+(more?L(`<span class="neg">${hms(lo)}～${hms(hi)}</span>`):'');
+  return `<td>${c}</td><td class="t">${snd}</td><td class="t">${tr}</td>`}
 function hist(id,arr,cls){
   const el=$(id),ex=$(id+'x');if(!arr.length){el.innerHTML='';ex.innerHTML='<span>沒有資料</span>';return}
   const lo=Math.min(...arr),hi=Math.max(...arr),span=hi-lo;
