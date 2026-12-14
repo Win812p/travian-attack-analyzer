@@ -626,7 +626,7 @@ function run(){
     const merged=lists.length>1;
     keep.forEach(w=>{if(seen!=null)w.seen=seen;w.tol=tol;if(isFinite(after))w.sentAfter=after;if(merged)w.repasted=lists.length;waves.push(w)})});
   waves.sort((a,b)=>a.line-b.line);waves.forEach(w=>{w.natars=/^\s*natars?\s*$|賴達|納塔/i.test(w.atk||'')});
-  const errsOwn=errs.filter(n=>n<=textL.split('\n').length);
+  const errsOwn=errs.filter(n=>n<=textL.split('\n').length).map(n=>n-(textL===text?0:1)).filter(n=>n>0); // 用欄位補上的目標行不算行號
   const vill={};for(const k in SCOUT)vill[k]={...SCOUT[k]};for(const k in manual){const sv=vill[k];vill[k]=sv?{...sv,...Object.fromEntries(Object.entries(manual[k]).filter(([kk,v])=>v!=null&&v!==''&&!(v===false&&sv[kk]))),note:[manual[k].note,sv.note].filter(Boolean).join('；')}:manual[k]}const {tg,og,missing,heroes}=analyze(waves,vill,players,cfg,heroDefs,roster);W=waves;TG=tg;MISS=missing;
   $('tpl').hidden=!missing.size;$('tpl').textContent=`補上 ${missing.size} 個缺座標的來源村範本`;
   multiDay=new Set(waves.map(w=>dayOf(w.arr))).size>1;
