@@ -119,7 +119,7 @@ td ul{margin:0;padding-left:1.1em}td li{margin:1px 0}
     </div>
     <details id="libbox">
       <summary>座標庫（自動記住，不用每次重新輸入）<span class="note" id="libcnt"></span></summary>
-      <p class="note">每次分析時，<code># 目標 村名 (x|y)</code>、<code># 我方村莊</code> 和 <code># 村莊情報</code> 裡有座標的村莊會自動存進這裡，存在這台電腦的瀏覽器。之後集結點只要寫 <code># 目標 村名</code>，敵方村名也會自動對到座標。可以直接編輯；同名的村，這次貼上的資料優先。我方村莊備註寫 <code>大寶庫</code> 或 <code>寶庫</code>，防守優先順序會排前面。</p>
+      <p class="note">每次分析時，<code># 目標 村名 (x|y)</code>、<code># 村名 (x|y)</code>、<code># 我方村莊</code> 和 <code># 村莊情報</code> 裡有座標的村莊會自動累積存進這裡：存在這台電腦的瀏覽器，在 claude.ai 登入開啟時也會自動備份到你自己的私人雲端（只有你看得到），換電腦或網頁更新都不會不見。之後集結點只要寫 <code># 目標 村名</code>，敵方村名也會自動對到座標。可以直接編輯；同名的村，這次貼上的資料優先。我方村莊備註寫 <code>大寶庫</code> 或 <code>寶庫</code>，防守優先順序會排前面。</p>
       <label class="note">我方村莊（村名 (x|y), 備註；可用 <code># 玩家名</code> 分組）</label>
       <textarea id="libown" spellcheck="false" style="min-height:6em" placeholder="# 歐西修&#10;拍拍寶庫 (49|-7), 大寶庫&#10;&#10;# 安仔&#10;安仔大寶 (38|10), 寶庫"></textarea>
       <label class="note">敵方村莊（村名 (x|y), 人口, 備註；可用 <code># 玩家名</code> 分組，下面的村都算那位玩家）</label>
@@ -809,7 +809,7 @@ function libInsert(lines,line,player){const hs=lines.map((l,i)=>[i,(l.match(/^\s
   if(player){lines.push('# '+player,line.replace(/,?\s*\/\/\s*\S.*$/,'').replace(/,\s*,?\s*$/,''));return}
   lines.splice(hs[0][0],0,line)}
 function libSave(){try{localStorage.setItem(LKEY,JSON.stringify({own:$('libown').value,enemy:$('libenemy').value,at:Date.now()}))}catch(e){}
-  const n=t=>t.split('\n').filter(l=>coord(l)).length;$('libcnt').textContent=`　我方 ${n($('libown').value)}・敵方 ${n($('libenemy').value)} 村`}
+  const n=t=>t.split('\n').filter(l=>coord(l)).length;$('libcnt').textContent=`　我方 ${n($('libown').value)}・敵方 ${n($('libenemy').value)} 村`;if(typeof libCloud==='function')libCloud()}
 // 把新村莊併進座標庫文字：同名（我方）或同座標／同名（敵方）就更新那一行
 function libMerge(id,entries,keyOf){const ta=$(id);const lines=ta.value.split('\n').filter(l=>l.trim());let changed=false;
   entries.forEach(e=>{const flat=ungroup(lines.join('\n')).split('\n');const i=flat.findIndex(l=>coord(l)&&keyOf(l,e));
@@ -830,6 +830,13 @@ $('libgroup').onclick=()=>{const flat=ungroup($('libenemy').value).split('\n').f
   const out=[];(g.get('')||[]).forEach(l=>out.push(l));[...g.keys()].filter(k=>k).sort((a,b)=>a.localeCompare(b)).forEach(k=>{if(out.length)out.push('');out.push('# '+k,...g.get(k))});
   $('libenemy').value=out.join('\n');libSave();run()};
 $('libclear').onclick=()=>{$('libown').value='';$('libenemy').value='';libSave();run()};
+// 把另一份座標庫（雲端或盟友）中沒有的村併進來，不刪不改既有的
+function libUnion(id,txt){const ta=$(id);const lines=ta.value.split('\n').filter(l=>l.trim());const have=new Set(ungroup(ta.value).split('\n').filter(l=>coord(l)).map(l=>lnm(l)+'|'+coord(l).k));let n=0;
+  ungroup(String(txt||'')).split('\n').filter(l=>coord(l)&&!have.has(lnm(l)+'|'+coord(l).k)).forEach(l=>{const m=l.match(/\/\/\s*(\S.*?)\s*$/);libInsert(lines,l,m?m[1]:null);have.add(lnm(l)+'|'+coord(l).k);n++});
+  if(n)ta.value=lines.join('\n');return n}
+// 個人雲端備份：登入 claude.ai 時，座標庫自動存到你自己的私人資料（換電腦、網頁更新都還在）
+let LIBREF=null,LIBREADY=false,LIBT=null;
+function libCloud(){if(!LIBREF||!LIBREADY)return;clearTimeout(LIBT);LIBT=setTimeout(()=>LIBREF.set({own:$('libown').value,enemy:$('libenemy').value,at:Date.now()}).then(()=>{$('libmsg').textContent='已自動存到你的雲端座標庫。'}).catch(err=>{$('libmsg').textContent='雲端儲存失敗：'+(err.code||'')+'（仍存在這台電腦）'}),1500)}
 async function libPush(){if(!DB)return;try{await DB.doc('intel/coords').set({own:$('libown').value,enemy:$('libenemy').value,at:Date.now(),by:$('me').value.trim()});$('libmsg').textContent='已分享給盟友。'}catch(err){$('libmsg').textContent='分享失敗：'+(err.code||'')}}
 $('libshare').onclick=libPush;
 setTimeout(libSave,0);
@@ -899,9 +906,10 @@ $('shscout').onclick=async()=>{if(!DB)return;let rows=null;try{rows=JSON.parse(l
     REPORTS=snap.docs.map(d=>({id:d.id,...d.data()}));if(REPORTS.length&&[SAMPLE,SAMPLE2].includes($('src').value))$('src').value='';renderReports();shmsg(`共 ${REPORTS.length} 份盟友回報，自動同步中。`+(cw===false?'你目前只有檢視權限，看得到但不能送出；請擁有者用 Email 邀請你當編輯者。':''));run()},
     err=>{clearTimeout(to);shmsg(err.code==='revoked'?'共用資料連線中斷。':'讀取共用回報失敗：'+err.code,true)});
   $('libshare').hidden=cw===false;
-  db.doc('intel/coords').onSnapshot(snap=>{if(!snap.exists)return;const d=snap.data();let ch=false;
-    const add=(id,txt)=>{const have=new Set($(id).value.split('\n').filter(l=>coord(l)).map(l=>lnm(l)+'|'+coord(l).k));const extra=String(txt||'').split('\n').filter(l=>coord(l)&&!have.has(lnm(l)+'|'+coord(l).k));if(extra.length){$(id).value=($(id).value.trim()?$(id).value.trim()+'\n':'')+extra.join('\n');ch=true}};
-    add('libown',d.own);add('libenemy',d.enemy);if(ch){libSave();run();$('libmsg').textContent=`已併入盟友共用的座標庫${d.by?'（'+d.by+' 分享）':''}。`}},()=>{});
+  db.doc('intel/coords').onSnapshot(snap=>{if(!snap.exists)return;const d=snap.data();
+    const n=libUnion('libown',d.own)+libUnion('libenemy',d.enemy);if(n){libSave();run();$('libmsg').textContent=`已併入盟友共用的座標庫 ${n} 村${d.by?'（'+d.by+' 分享）':''}。`}},()=>{});
+  if(UID){LIBREF=db.collection('data/users/'+UID).doc('lib');if(typeof LIBREF.get!=='function')LIBREF=null;else
+    LIBREF.get().then(snap=>{if(snap.exists){const d=snap.data();const n=libUnion('libown',d.own)+libUnion('libenemy',d.enemy);LIBREADY=true;if(n){libSave();run();$('libmsg').textContent=`已從雲端座標庫載入 ${n} 村。`}else libCloud()}else if(!snap.metadata||!snap.metadata.fromCache){LIBREADY=true;libCloud()}}).catch(()=>{});}
   db.doc('intel/scout').onSnapshot(snap=>{if(!snap.exists)return;const d=snap.data();
     let localAt=0;try{localAt=JSON.parse(localStorage.getItem(SKEY)||'null')?.at||0}catch(e){}
     if(Array.isArray(d.rows)&&d.at>localAt){try{SCOUT=scoutFromRows(d.rows);gsStatus(`已載入盟友共用的 ${Object.keys(SCOUT).length} 個偵察村莊（${new Date(d.at).toLocaleString()}${d.by?'，'+d.by+' 分享':''}）。`);run()}catch(e){}}},()=>{});
