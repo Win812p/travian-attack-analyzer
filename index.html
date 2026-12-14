@@ -364,11 +364,11 @@ const TROOPROW=/^[\s*?\-–\d]+$/;
 function parse(text,defTol){CUR_BASE=null;let REP='',SEG=0;
   const waves=[],vill={},players={},errs=[],heroDefs=[],roster={};let sec='atk',tgt=null,copy=null,pend=null,last=null,tz=TZIN,tol=defTol,low=false;
   const push=(o,arr,seen,line)=>{const w={by:REP,tName:tgt?tgt.name:'未指定',tc:tgt?tgt.c:null,tImp:tgt?tgt.imp:false,atk:o.atk,oName:o.oName,oc:o.oc,type:o.type,arr,seen,line,comp:null,tol,lowConf:low,seg:SEG};waves.push(w);last=w};
-  let m0;text.split(/\r?\n/).forEach((raw,i)=>{
+  let m0,VP=null;const ALL=text.split(/\r?\n/);ALL.forEach((raw,i)=>{
     const line=raw.trim();if(!line||line.startsWith('//'))return;
     if(line.startsWith('#')){
       const h=line.replace(/^#+/,'').trim();pend=null;last=null;let m;
-      if(/^(村莊|村庄|情報|來源村)/.test(h)){sec='vil';return}
+      if(/^(村莊|村庄|情報|來源村)/.test(h)){sec='vil';VP=null;return}
       if(/^(玩家|攻擊者設定|players?)/i.test(h)){sec='ply';return}
       if(/^英雄/.test(h)){sec='hero';return}
       if(/^(我方村莊|我方|友軍村莊)/.test(h)){sec='own';return}
@@ -379,9 +379,14 @@ function parse(text,defTol){CUR_BASE=null;let REP='',SEG=0;
       if(/^(複製時間|觀察時間|copy)/i.test(h)){copy=ptime(h.replace(/^\S+/,''),tz);return}
       if(m=h.match(/^日期\s*(\d{4}-\d{1,2}-\d{1,2})/)){CUR_BASE=m[1];return}
       if(/^回報/.test(h)){REP=h.replace(/^回報\s*/,'');SEG++;sec='atk';tgt=null;copy=null;tz=TZIN;tol=defTol;CUR_BASE=null;low=false;return}
+      // 沒有關鍵字的標題：看下一行判斷。下面是來襲 → 當成目標；下面是「村名 (x|y)」→ 當成敵方玩家分組
+      {let nx='';for(let j=i+1;j<ALL.length;j++){const t=ALL[j].trim();if(t&&!t.startsWith('//')){nx=t;break}}
+       const isAtk=/\b(attack|siege|raid|scout|spy)\b.*\b(by|from)\b|來自|^(in|at)\s+\d|^inbound|^來襲/i.test(nx);
+       if(h&&!isAtk&&coord(nx)&&!nx.startsWith('#')){sec='vil';VP=h.replace(COORD,'').trim()||null;return}
+       if(h&&(isAtk||coord(h))){sec='atk';const c=coord(h);const nm=h.replace(COORD,'').trim();tgt={name:nm||(c?c.k:'未指定'),c,imp:IMP.test(nm)};copy=null;SEG++;return}}
       sec='atk';return;
     }
-    if(sec==='vil'){const c=coord(line);if(!c){errs.push(i+1);return}const nm=line.slice(0,line.search(COORD)).replace(/[,\t，]\s*$/,'').trim();const rest=line.slice(line.search(COORD)).replace(COORD,'').split(/[,\t，]/).map(s=>s.trim()).filter(Boolean);const pop=rest.length&&/^\d+$/.test(rest[0])?+rest.shift():null;const note=rest.join(' ');const tsm=note.match(/(?:競技場|TS)\s*(\d{1,2})/i);vill[c.k]={c,name:nm,pop,note,player:(note.match(/\/\/\s*(\S.*?)\s*$/)||[])[1]||null,ts:tsm?Math.min(20,+tsm[1]):/無競技場|沒競技場|no ts/i.test(note)?0:null,city:/城市|city/i.test(note),hammer:/主攻|hammer|錘/i.test(note),fake:/fake|假|佯/i.test(note),wiped:/埋光|清空|被清|wiped|死兵|死了|撞死/i.test(note),boots:(note.match(/鞋\s*(\d{1,3})\s*%?/)||[])[1]!=null?+(note.match(/鞋\s*(\d{1,3})/)[1]):null,speed:(note.match(/(?:兵速|步兵)\s*(\d{1,2})/)||[])[1]?+note.match(/(?:兵速|步兵)\s*(\d{1,2})/)[1]:null};return}
+    if(sec==='vil'){const c=coord(line);if(!c){errs.push(i+1);return}const nm=line.slice(0,line.search(COORD)).replace(/[,\t，]\s*$/,'').trim();const rest=line.slice(line.search(COORD)).replace(COORD,'').split(/[,\t，]/).map(s=>s.trim()).filter(Boolean);const pop=rest.length&&/^\d+$/.test(rest[0])?+rest.shift():null;const note=rest.join(' ');const tsm=note.match(/(?:競技場|TS)\s*(\d{1,2})/i);vill[c.k]={c,name:nm,pop,note,player:(note.match(/\/\/\s*(\S.*?)\s*$/)||[])[1]||VP||null,ts:tsm?Math.min(20,+tsm[1]):/無競技場|沒競技場|no ts/i.test(note)?0:null,city:/城市|city/i.test(note),hammer:/主攻|hammer|錘/i.test(note),fake:/fake|假|佯/i.test(note),wiped:/埋光|清空|被清|wiped|死兵|死了|撞死/i.test(note),boots:(note.match(/鞋\s*(\d{1,3})\s*%?/)||[])[1]!=null?+(note.match(/鞋\s*(\d{1,3})/)[1]):null,speed:(note.match(/(?:兵速|步兵)\s*(\d{1,2})/)||[])[1]?+note.match(/(?:兵速|步兵)\s*(\d{1,2})/)[1]:null};return}
     if(sec==='hero'){const f=line.split(/\t|,|，/).map(s=>s.trim());const b=parseFloat(String(f[1]||'').replace('%',''));if(!f[0]||isNaN(b)){errs.push(i+1);return}heroDefs.push({name:f[0],boots:b,villages:f.slice(2).join(' ').split(/[\s、]+/).filter(Boolean)});return}
     if(sec==='own'){const c=coord(line);if(!c){errs.push(i+1);return}const nm=line.slice(0,line.search(COORD)).replace(/[,\t，]\s*$/,'').trim();const note=line.slice(line.search(COORD)).replace(COORD,'').replace(/^[\s,，\t]+/,'').trim();if(nm)roster[nm.toLowerCase()]={name:nm,c,note};return}
     if(m0=line.match(/^(?:看到)?跳出\s*[:：]?\s*((?:\d{4}-\d{1,2}-\d{1,2}\s+)?\d{1,2}:\d\d(?::\d\d)?)/)){if(last){const t=ptime(m0[1],tz);if(t){let ms=t.ms;if(!t.dated){while(ms>last.arr)ms-=864e5;while(last.arr-ms>864e5)ms+=864e5}last.seen=ms;last.tol=1;last.live=true}}return}
@@ -499,7 +504,7 @@ function analyze(waves,vill,players,cfg,heroDefs=[],roster={}){
     const tsTop=w.v&&w.v.ts!=null?w.v.ts:maxTS;const cap=1+tsTop/10;if(r[0]<=cap*1.03)return;
     const boot=[r[0]/cap-1,r[1]/cap-1];if(boot[0]>BMAX+.05){w.tooFast=true;return}
     const pb=w.heroBoots;const fits=pb!=null?(pb/100>=boot[0]-.05&&pb/100<=boot[1]+.05):null;if(fits===false)return;
-    const f={m:'over',w,s:4,base:[1,cap],ts:[tsTop,tsTop],boot:[Math.max(0,boot[0]),boot[1]],alt:false,fits,n:0,sure:w.type==='siege',F:r};
+    const f={m:'over',w,s:4,base:[1,cap],ts:[tsTop,tsTop],boot:[Math.max(0,boot[0]),Math.min(BMAX,boot[1])],alt:false,fits,n:0,sure:w.type==='siege',F:r};
     w.tsOver=f;if(f.sure&&!w.heroSus)w.heroSus=f;heroes.push(f)});
   // 同一位英雄同一時間只能在一處
   const hasHeroEv=w=>(w.has&&w.has.hero)?4:w.heroMark?4:(w.heroSus&&!w.heroSus.alt)?3:(w.matches.length&&w.matches.every(m=>m.b>0))?2:0;
@@ -816,7 +821,7 @@ function learnLib(parsed){let ch=false;
   Object.values(parsed.roster).forEach(o=>own.set(o.name.toLowerCase(),o));
   ch=libMerge('libown',[...own.values()].map(o=>({name:o.name.toLowerCase(),c:o.c,line:`${o.name} (${o.c.k})${o.note?', '+o.note:''}`,replace:old=>coord(old).k!==o.c.k||(!!o.note&&!old.includes(o.note))})),(l,e)=>lnm(l)===e.name)||ch;
   const en=Object.values(parsed.vill).filter(v=>v.name);
-  ch=libMerge('libenemy',en.map(v=>({name:v.name.toLowerCase(),c:v.c,player:v.player,line:`${v.name} (${v.c.k}), ${v.pop??''}, ${v.note||''}`.replace(/,\s*,\s*$/,'').replace(/,\s*$/,''),replace:old=>coord(old).k!==v.c.k||(!!v.note&&!old.includes(v.note))||(v.pop!=null&&!old.includes(String(v.pop)))})),(l,e)=>coord(l).k===e.c.k||lnm(l)===e.name)||ch;
+  ch=libMerge('libenemy',en.map(v=>({name:v.name.toLowerCase(),c:v.c,player:v.player,line:(`${v.name} (${v.c.k}), ${v.pop??''}, ${v.note||''}`.replace(/,\s*,\s*$/,'').replace(/,\s*$/,''))+(v.player&&!/\/\//.test(v.note||'')?' // '+v.player:''),replace:old=>coord(old).k!==v.c.k||(!!v.note&&!old.includes(v.note))||(v.pop!=null&&!old.includes(String(v.pop)))})),(l,e)=>coord(l).k===e.c.k||lnm(l)===e.name)||ch;
   if(ch){libSave();if(DB&&$('libshare').dataset.auto==='1')libPush()}}
 try{const L=JSON.parse(localStorage.getItem(LKEY)||'null');if(L){$('libown').value=L.own||'';$('libenemy').value=L.enemy||''}}catch(e){}
 ['libown','libenemy'].forEach(id=>$(id).addEventListener('change',()=>{libSave();run()}));
